@@ -4,21 +4,16 @@ services:
     runtime: node
     region: frankfurt
     branch: deploy/dilemma-taxi
-    plan: 0.5c-512mb
-    numInstances: 1
+    plan: free
     autoDeployTrigger: 'off'
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /healthz
     domains:
       - dilemmataxi.tinfo.space
-    disk:
-      name: lobby
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: DB_FILE
-        value: /var/data/taxi.sqlite
+        value: /tmp/taxi.sqlite
       - key: NODE_VERSION
         value: 24.22.3
       - key: PUBLIC_ORIGIN

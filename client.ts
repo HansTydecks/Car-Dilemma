@@ -212,9 +212,12 @@ function login() {
       return;
     }
     if (err || res.error) {
-      if (session.mode === "resume") {
+      if (session.mode === "resume" && res?.error) {
+        close();
         sessionStorage.removeItem(key);
         home();
+        modal("Raum nicht mehr verfügbar", "<p>Die Sitzung ist abgelaufen oder der Server wurde neu gestartet. Die Lehrkraft erstellt einen neuen Raum und teilt den neuen Code.</p>" + btn("close", "Zur Startseite", "wide"));
+        return;
       }
       message(res?.error || "Keine Verbindung. Bitte erneut versuchen.");
       return;

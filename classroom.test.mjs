@@ -3,7 +3,7 @@ import { io } from "socket.io-client";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || "/usr/bin/chromium",
-  args: ["--no-sandbox"],
+  args: ["--no-sandbox", "--disable-webgl"],
 });
 const clients = [],
   url = process.env.URL || "http://localhost:3100";
@@ -44,6 +44,8 @@ try {
     assert.ok(r.token);
   }
   await click("start");
+  page.on("dialog", (d) => d.accept());
+  await click("nextPhase");
   await student.click("[data-a=begin]");
   await student.waitForSelector("[data-a=task]");
   assert.equal(await student.locator("[data-a=skip]").count(), 0);
@@ -51,30 +53,32 @@ try {
   await page.evaluate(() => sessionStorage.clear());
   await page.goto(url);
   await click("demo");
+  await click("ready");
   await page.waitForSelector("canvas");
   await page.waitForTimeout(1400);
   await page.screenshot({ path: "/tmp/office-demo.png" });
-  for (let n = 1; n <= 20; n++) {
+  for (let n = 1; n <= 24; n++) {
     const current = await page.locator("#status").innerText();
+    console.log(current.replaceAll("\n", " "));
     await click("skip");
     await page.waitForFunction(
       (old) =>
         document.querySelector("#status").innerText.split(/\d+:/)[0] !==
         old.split(/\d+:/)[0],
-      current,
+      current.split(/\d+:/)[0],
       { timeout: 4000 },
     );
     await page.waitForTimeout(300);
     const status = await page.locator("#status").innerText();
     if (n === 1) await page.screenshot({ path: "/tmp/morning.png" });
     if (n === 3) await page.screenshot({ path: "/tmp/meeting.png" });
-    if (status.includes("Drei Monate")) {
+    if (/Drei\s+Monate/.test(status)) {
       await page.waitForTimeout(1000);
       await page.screenshot({ path: "/tmp/city.png" });
       break;
     }
   }
-  assert.match(await page.locator("#status").innerText(), /Drei Monate/);
+  assert.match(await page.locator("#status").innerText(), /Drei\s+Monate/);
   assert.deepEqual(errors, []);
   console.log("PASS classroom and demo");
 } finally {

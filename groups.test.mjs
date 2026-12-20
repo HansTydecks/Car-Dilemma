@@ -56,7 +56,8 @@ for (let count = 2; count <= 15; count++) {
   } while (s.end);
   assert.equal(represented.size, count);
   assert.equal(s.progress, 100);
-  assert(s.rain);
+  assert.equal(s.rain, false);
+  assert.equal(s.incident, 1);
 }
 const server = spawn(process.execPath, ["server.ts"], {
   env: {
@@ -94,8 +95,12 @@ try {
   assert(host.current.pausedAt);
   assert(await mod("resume"));
   assert(!host.current.pausedAt);
+  for (const u of [a, b]) assert(await u.act("ready"));
   for (const u of [a, b]) assert(await u.act("test", 30));
   assert.equal(Object.keys(host.current.submissions).length, 2);
+  assert(await a.act("signal", [2, 0]));
+  assert.equal(host.current.messages.at(-1).value, 30);
+  assert.equal(host.current.messages.at(-1).to, 2);
   for (let i = 0; i < 4; i++) assert(await mod("next"));
   assert.equal(phase(host.current.index).type, "Diskussion");
   assert(await mod("floor", 1));
@@ -112,3 +117,28 @@ try {
   clients.forEach((c) => c.disconnect());
   server.kill();
 }
+
+for (let choice = 0; choice < 4; choice++) {
+  const s = fresh();
+  s.players = seatsFor(2).map((seat, i) => ({
+    name: "P" + i,
+    seat,
+    online: true,
+    x: 0,
+    y: 0,
+    look: 0,
+  }));
+  while (phase(s.index).day !== 3 || phase(s.index).type !== "Arbeit")
+    advance(s);
+  s.submissions = { 1: 45, 2: 15 };
+  advance(s);
+  assert.equal(s.rain, false);
+  advance(s);
+  const money = s.money;
+  s.votes = { 1: choice, 2: choice };
+  advance(s);
+  assert.equal(s.incident, choice);
+  assert.equal(s.money, money - [5000, 0, 4000, 0][choice]);
+  assert.equal(s.rain, choice === 2);
+}
+console.log("PASS four rain decisions");

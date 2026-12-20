@@ -23,12 +23,13 @@ try {
   await page.waitForTimeout(600);
   await page.screenshot({ path: "/tmp/landing.png" });
   await click("demo");
+  await click("ready");
   await page.waitForSelector("canvas");
   await page.waitForTimeout(1800);
   await page.screenshot({ path: "/tmp/office.png" });
   await click("begin");
   await click("task");
-  await page.waitForSelector(".cm-content");
+  await page.waitForSelector(".snippet");
   await click("run");
   await page.waitForSelector("[data-a^=submit]");
   await page.locator("[data-a^=submit]").click();

@@ -13,7 +13,7 @@ services:
       - dilemmataxi.tinfo.space
     envVars:
       - key: GAME_RELEASE
-        value: three-2
+        value: chapters-1
       - key: DB_FILE
         value: /tmp/taxi.sqlite
       - key: NODE_VERSION

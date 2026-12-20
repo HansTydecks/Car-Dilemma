@@ -36,6 +36,11 @@ export function guidance(
             : next.type;
   const cue = (heading: string, detail: string, urgent = false) =>
     `<section class="cue ${urgent ? "now" : ""}" role="status"><small>${urgent ? "JETZT BIST DU DRAN" : "JETZT"}</small><b>${heading}</b><div>${detail}</div>${up ? '<div class="next">Danach · ' + up + "</div>" : ""}</section>`;
+  if (p.type === "Einführung")
+    return cue(
+      "Lies deinen Ausweis",
+      "Erkläre deinem Team, was du schützen willst.",
+    );
   if (p.type === "Lobby")
     return me
       ? cue(
@@ -134,13 +139,21 @@ export function guidance(
         ? "Sprich jetzt laut"
         : speaker?.name + " spricht · " + names[speaker!.seat % 5],
       mine
-        ? prompt
+        ? [
+            "„Für die Löhne bleibt …“",
+            "„Mit unserer Grenze bremst es bei …“",
+            "„Die Kamera erkennt …“",
+            "„Den Kunden können wir … versprechen.“",
+            "„Ich gebe nur frei, wenn …“",
+          ][k] +
+            " " +
+            prompt
         : !me
           ? "Jede Abteilung hat 15 Sekunden."
           : inner
             ? order > turn
               ? "Du sprichst an Stelle " + (order + 1) + ". " + prompt
-              : "Hör den anderen zu. Was spricht gegen eure Idee?"
+              : "Höre zu und vergleiche die Vorschläge."
             : observe[(k + d) % 5],
       mine,
     );
@@ -192,7 +205,7 @@ export function guidance(
         : inner
           ? cast
             ? "Warte kurz auf das Ergebnis."
-            : "Wähle eine der zwei Regeln. Du kannst nur einmal abstimmen."
+            : "Wähle eine Option. Du hast eine Stimme."
           : "Nur der Innenkreis stimmt ab. Wie hättest du entschieden?",
       inner && !cast,
     );

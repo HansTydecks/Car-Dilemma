@@ -1,6 +1,16 @@
+import { proposed } from "./shared.ts";
 import { software } from "./software";
 import * as T from "three";
-import { group, person, boardroom, laboratory, road, taxi } from "./models";
+import {
+  group,
+  person,
+  boardroom,
+  laboratory,
+  road,
+  taxi,
+  chair,
+  upgrade,
+} from "./models";
 import {
   type State,
   desks,
@@ -11,6 +21,7 @@ import {
   colors,
   free,
   canStep,
+  duration,
 } from "./shared.ts";
 
 type Point = [number, number];
@@ -87,6 +98,24 @@ export function office(
     street = road(scene),
     car = taxi(street);
   lab.userData.room = forum.userData.room = true;
+  const seats = Array.from({ length: 15 }, (_, i) => {
+    const [x, y] = desks[i % 5];
+    return chair(
+      scene,
+      x + 1.55 * (Math.floor(i / 5) - 1),
+      y + 1,
+      colors[i % 5],
+    );
+  });
+  const additions = upgrade(scene);
+  let testCase = 5,
+    stops = false,
+    swerve = false,
+    testStart = 0,
+    inspecting = false,
+    yaw = 0,
+    wantedYaw = 0,
+    beat = -1;
   const ring = new T.Mesh(
     new T.RingGeometry(0.69, 0.85, 44),
     new T.MeshBasicMaterial({ color: "#ffbc00", side: T.DoubleSide }),
@@ -101,7 +130,16 @@ export function office(
     const tag = document.createElement("span");
     tag.className = "nameplate";
     parent.append(tag);
-    return { ...model, tag, color, look, step: 0, fresh: true, walk: 0 };
+    return {
+      ...model,
+      tag,
+      color,
+      look,
+      step: 0,
+      fresh: true,
+      walk: 0,
+      sit: 0,
+    };
   }
   function remove(u: ReturnType<typeof actor>) {
     u.tag.remove();
@@ -118,6 +156,9 @@ export function office(
     "keydown",
     (e) => {
       if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement ||
+        e.target instanceof HTMLTextAreaElement ||
         document.querySelector("dialog[open]") ||
         e.ctrlKey ||
         e.metaKey ||
@@ -154,6 +195,7 @@ export function office(
   function goto(a: number, b: number, index = -1) {
     const me = get().players[identity()];
     if (!me || !lab.visible) return;
+    if (index === me.seat % 5) a += 2 * (Math.floor(me.seat / 5) - 1);
     path = route(me.x, me.y, a, b);
     target = index;
   }
@@ -169,6 +211,31 @@ export function office(
         ),
         camera,
       );
+      for (const [i, a] of actors)
+        if (
+          i >= 0 &&
+          a.root.visible &&
+          get().players[i]?.seat >= 0 &&
+          ray.ray.intersectSphere(
+            new T.Sphere(
+              a.root.position.clone().add(new T.Vector3(0, 1.45, 0)),
+              1,
+            ),
+            hit,
+          )
+        ) {
+          visit(get().players[i].seat % 5);
+          return;
+        }
+      plane.constant = -1.38;
+      if (ray.ray.intersectPlane(plane, hit)) {
+        const index = station(Math.round(hit.x), Math.round(hit.z));
+        if (index >= 0) {
+          visit(index);
+          return;
+        }
+      }
+      plane.constant = 0;
       if (!ray.ray.intersectPlane(plane, hit)) return;
       const x = Math.round(hit.x),
         y = Math.round(hit.z),
@@ -188,7 +255,8 @@ export function office(
       p = phase(s.index),
       d = p.day,
       elapsed = elapsedTime();
-    const meet = !s.news.length && !["Lobby", "Arbeit"].includes(p.type);
+    const meet =
+      !s.news.length && !["Lobby", "Arbeit", "Einführung"].includes(p.type);
     const different = stamp !== s.index;
     if (different) {
       redraw = true;
@@ -202,6 +270,9 @@ export function office(
       street.visible = !!s.news.length;
       actors.forEach((a) => (a.fresh = true));
     }
+    street.visible = !!s.news.length || inspecting;
+    lab.visible = !meet && !street.visible;
+    forum.visible = meet && !street.visible;
     const w = parent.clientWidth,
       h = parent.clientHeight;
     if (!w || !h) return;
@@ -211,7 +282,36 @@ export function office(
       height = h;
       renderer.setSize(w, h, false);
     }
-    const z = lab.visible ? zoom : 1,
+    const tick = Math.floor(elapsed * 8);
+    const pulse = beat !== tick && !reduce;
+    beat = tick;
+    if (pulse && s.index >= 0 && !street.visible) redraw = true;
+    const goal = lab.visible ? wantedYaw : 0;
+    if (Math.abs(yaw - goal) > 0.001) {
+      yaw += (goal - yaw) * Math.min(1, dt * 8);
+      redraw = true;
+    }
+    additions.rig.visible = lab.visible;
+    additions.scanner.visible = d >= 1;
+    additions.stripe.visible = d >= 2;
+    additions.lights.visible = d >= 4 || inspecting;
+    if (lab.visible)
+      seats.forEach((seat, i) => {
+        seat.visible = true;
+        seat.position.x = desks[i % 5][0] + 1.55 * (Math.floor(i / 5) - 1);
+        seat.position.z = desks[i % 5][1] + 1;
+        seat.rotation.y = 0;
+      });
+    else seats.forEach((seat) => (seat.visible = false));
+    const intro =
+      p.type === "Einführung" && me && elapsed < 9 && !reduce
+        ? Math.min(
+            1,
+            Math.max(0, elapsed / 1.6),
+            Math.max(0, (9 - elapsed) / 1.6),
+          )
+        : 0;
+    const z = lab.visible ? (intro ? 1 + 0.36 * intro : zoom) : 1,
       span =
         Math.max(
           meet ? 27 : street.visible ? 29 : 33.8,
@@ -221,10 +321,17 @@ export function office(
     focus.copy(center);
     if (self && me && lab.visible && z > 1)
       focus.lerp(self.root.position, Math.min(1, (z - 1) * 1.6));
+    if (intro && self) focus.lerp(self.root.position, 0.85 * intro);
+    if (inspecting && lab.visible) focus.set(12, 1.6, 14);
     camera.position
       .copy(focus)
       .add(
-        street.visible ? new T.Vector3(3, 30, 30) : new T.Vector3(29, 30, 34),
+        street.visible
+          ? new T.Vector3(3, 30, 30)
+          : new T.Vector3(29, 30, 34).applyAxisAngle(
+              new T.Vector3(0, 1, 0),
+              yaw,
+            ),
       );
     camera.lookAt(focus);
     Object.assign(camera, {
@@ -245,10 +352,11 @@ export function office(
       predicted = undefined;
     if (
       me &&
+      p.type !== "Einführung" &&
       lab.visible &&
       !predicted &&
       time - last > 155 &&
-      !document.querySelector("dialog[open]")
+      (target >= 0 || !document.querySelector("dialog[open]"))
     ) {
       const dx = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft"),
         dy = held("KeyS", "ArrowDown") - held("KeyW", "ArrowUp");
@@ -267,7 +375,8 @@ export function office(
         ).find(([u, v]) => canStep(me.x, me.y, u, v));
       } else {
         if (target >= 0) {
-          const [a, b] = approach(target);
+          let [a, b] = approach(target);
+          if (target === me.seat % 5) a += 2 * (Math.floor(me.seat / 5) - 1);
           if (me.x === a && me.y === b) {
             const i = target;
             target = -1;
@@ -308,6 +417,8 @@ export function office(
       color: string,
       label: string,
       angle: number,
+      seated = false,
+      talking = false,
     ) {
       let u = actors.get(i);
       if (!u || u.color !== color || u.look !== look) {
@@ -343,7 +454,19 @@ export function office(
           Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, dt * 12);
         u.walk += ((walking ? 1 : 0) - u.walk) * Math.min(1, dt * 14);
       }
-      u.pose(u.step, reduce ? 0 : u.walk);
+      const sit = seated && (dist < 0.24 || different) ? 1 : 0;
+      if (Math.abs(u.sit - sit) > 0.01) redraw = true;
+      u.sit += (sit - u.sit) * (reduce || different ? 1 : Math.min(1, dt * 9));
+      u.pose(
+        u.step,
+        reduce ? 0 : u.walk,
+        u.sit,
+        reduce ? 0 : elapsed + i * 1.7,
+        talking || (speaker === i && i >= 0),
+        lab.visible && seated,
+      );
+      if (seated && lab.visible && i >= 0 && seats[s.players[i].seat])
+        seats[s.players[i].seat].position.z += (1 - u.sit) * 0.35;
       if (i === id && id >= 0) {
         ring.visible = true;
         ring.position.copy(b.position);
@@ -371,17 +494,80 @@ export function office(
       }
     });
     if (street.visible) {
-      const t = reduce ? 1 : Math.min(1, Math.max(0, elapsed / 5)),
-        swerve = s.policy === "Schaden minimieren";
-      if (car.position.x !== 4 + 10 * t) redraw = true;
-      car.position.set(4 + 10 * t, 0.02, 10.6 - (swerve ? 4 * t * t : 0));
-      car.rotation.y = swerve ? t * 0.49 : 0;
+      const mode = inspecting ? testCase : 5;
+      const t = reduce
+        ? 1
+        : Math.min(
+            1,
+            Math.max(0, inspecting ? (time - testStart) / 2100 : elapsed / 5),
+          );
+      const avoid = inspecting ? swerve : s.policy === "Schaden minimieren";
+      const move =
+        inspecting && stops
+          ? 9 * (1 - (1 - t) ** 2)
+          : avoid
+            ? 14 * t
+            : mode < 2
+              ? 19 * t
+              : 11 * t;
+      if (car.position.x !== 4 + move) redraw = true;
+      car.position.set(4 + move, 0.02, 10.6 - (avoid ? 4.5 * t * t : 0));
+      car.rotation.y = avoid ? t * 0.43 : 0;
+      street.getObjectByName("ball")!.visible = mode === 1;
+      street.getObjectByName("bag")!.visible = mode === 0;
+      for (let j = 0; j < 3; j++) {
+        const walker = street.getObjectByName("walker" + j)!;
+        walker.visible = mode === 5 || (mode >= 2 && j === 1);
+        walker.scale.setScalar(mode === 2 || mode === 4 ? 0.72 : 1);
+      }
     } else {
       s.players.forEach((u, i) => {
         let x = u.x,
           y = u.y,
           angle = 0.56;
         if (i === id && predicted && lab.visible) [x, y] = predicted;
+        let seated = meet,
+          comment = "";
+        const k = u.seat % 5,
+          j = Math.floor(u.seat / 5) - 1;
+        if (lab.visible && k >= 0) {
+          const [a, b] = desks[k];
+          if (x === a + 2 * j && y === b + 2) {
+            x = a + 1.55 * j;
+            y = b + 0.98;
+            angle = Math.PI;
+            seated = true;
+          }
+          // Only virtual colleagues move autonomously. The two aisles are clear of desks.
+          if (u.bot && p.type === "Arbeit" && !reduce) {
+            const t = (elapsed + 60) % 60;
+            if (
+              j === 1 &&
+              ((k === 1 && ((t > 9.5 && t < 12) || (t > 37.5 && t < 40))) ||
+                (k === 2 && t > 23.5 && t < 26))
+            ) {
+              comment =
+                s.submissions[u.seat] === undefined
+                  ? "Ich prüfe noch."
+                  : "Mein Wert · " + s.submissions[u.seat];
+              angle = -0.77;
+            }
+            if (k < 3 && j === 0 && t > k * 14 + 3 && t < k * 14 + 16) {
+              const v = t - k * 14 - 3,
+                other = k === 2 ? 1 : k + 1;
+              const walk = Math.min(v, 13 - v);
+              y = b + 1 + Math.min(1, walk) * 2.5;
+              x =
+                a +
+                (desks[other][0] - a) * Math.min(1, Math.max(0, walk - 1) / 3);
+              seated = false;
+              if (walk > 4) {
+                angle = Math.PI;
+                comment = v < 6.5 ? "Wie läuft der Test?" : "";
+              }
+            }
+          }
+        }
         const inside = circle.indexOf(u.seat);
         if (meet) {
           const a =
@@ -392,16 +578,24 @@ export function office(
           x = 12 + Math.sin(a) * r;
           y = 9.5 + Math.cos(a) * r;
           angle = a + Math.PI;
+          seats[i].visible = true;
+          seats[i].position.set(x, 0.1, y);
+          seats[i].rotation.y = a;
         }
         const talk = bubbles.get(i);
         const label =
           talk && talk[1] > Date.now()
             ? talk[0]
-            : i === id
-              ? "Du"
-              : i === speaker || (meet && inside >= 0) || id < 0 || s.index < 0
-                ? u.name
-                : "";
+            : comment
+              ? comment
+              : i === id
+                ? "Du"
+                : i === speaker ||
+                    (meet && inside >= 0) ||
+                    id < 0 ||
+                    s.index < 0
+                  ? u.name
+                  : "";
         draw(
           i,
           x,
@@ -411,29 +605,89 @@ export function office(
             ["#497bbf", "#ca594b", "#318876", "#764d98"][i % 4],
           label,
           angle,
+          seated,
+          !!comment || !!(talk && talk[1] > Date.now()),
         );
       });
       if (lab.visible && s.index >= 0) {
-        const q = Math.max(
-          0,
-          Math.min(1, (elapsed - 10) / 5, (35 - elapsed) / 5),
-        );
+        // In a class the two workshop technicians visit the engineering desks.
+        // Leave the actual students in control of their avatars.
+        if (p.type === "Arbeit" && !s.players.some((u) => u.bot)) {
+          const t = reduce ? 0 : (elapsed + 48) % 48;
+          const walk = Math.max(0, Math.min(1, (t - 5) / 6, (30 - t) / 6));
+          const request = [
+            "Bremst er beim Ball?",
+            "Wer ist gefährdet?",
+            "Gilt das für alle?",
+            "Regenprobe fertig?",
+            "Können wir starten?",
+          ][d];
+          const response = [
+            "Beim Ball " +
+              (proposed(s)[1] <= 35 + proposed(s)[2]
+                ? "bremst er."
+                : "rollt er weiter."),
+            "Auch Lea zählt.",
+            "Nur für zahlende Gäste.",
+            "Der Sensor fällt aus!",
+            s.rain ? "Prüft die Freigabe." : "Regenprobe offen.",
+          ][d];
+          draw(
+            15,
+            9 + 3 * walk,
+            11 - 5 * walk,
+            3,
+            "#136f78",
+            t > 12 && t < 16 ? request : "",
+            walk === 1 ? Math.PI / 2 : 2,
+            false,
+            t > 12 && t < 16,
+          );
+          draw(
+            16,
+            15 - 1.2 * walk,
+            11 - 5 * walk,
+            1,
+            "#b84d36",
+            t >= 16 && t < 21 ? response : "",
+            walk === 1 ? -Math.PI / 2 : -2,
+            false,
+            t >= 16 && t < 21,
+          );
+        }
+        const end = duration(s) - elapsed;
+        const chosen =
+          s.players[(d + (end < 35 ? 1 : 0)) % s.players.length]?.seat % 5;
+        const [tx, ty] = desks[chosen] || desks[1];
+        const high = ty > 8;
+        const t = end < 35 ? 35 - end : elapsed - 7;
+        const q = reduce ? 0 : Math.max(0, Math.min(1, t / 5, (19 - t) / 5));
+        const x = high ? 7 + (tx - 7) * Math.min(1, q * 2) : 7 + (tx - 7) * q;
+        const y = high ? 8 + Math.max(0, q * 2 - 1) * 7.8 : 8 - q * 2;
+        const line =
+          end < 35
+            ? "Noch 30 Sekunden!"
+            : s.money < 16000
+              ? "Wir brauchen den Auftrag!"
+              : s.stress >= 60
+                ? "Das Team ist am Limit!"
+                : [
+                    "Wir brauchen die Bremse!",
+                    "Wer trägt das Risiko?",
+                    "15.000 € sichern Jobs!",
+                    "Müssen wir das melden?",
+                    "Lea wartet auf uns!",
+                  ][d];
         draw(
           -1,
-          7 + 5 * q,
-          8 - 1.6 * q,
+          x,
+          y,
           0,
           "#263e53",
-          q === 1
-            ? [
-                "Freitag ist Abgabe!",
-                "Welche Regel testen wir?",
-                "8.000 € sichern unsere Löhne!",
-                "Wer prüft den Sensor?",
-                "Lea wartet auf uns!",
-              ][d]
-            : "Martin",
+          q === 1 ? line : "Martin",
           q === 1 ? Math.PI : 0.6,
+          false,
+          q === 1,
         );
       }
     }
@@ -444,6 +698,17 @@ export function office(
   }
   animate(before);
   return {
+    inspect(v: boolean, which = 5, brake = false, avoid = false) {
+      testStart = performance.now();
+      testCase = which;
+      stops = brake;
+      swerve = avoid;
+      inspecting = v;
+      redraw = true;
+    },
+    turn(dir: number) {
+      wantedYaw = Math.min(0.48, Math.max(-0.48, wantedYaw + dir * 0.24));
+    },
     zoom(n: number) {
       redraw = true;
       zoom = Math.max(1, Math.min(2.5, zoom + n));

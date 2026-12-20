@@ -1,3 +1,29 @@
+import {
+  badge,
+  measures,
+  metricInfo,
+  report,
+  chapter,
+  explanation,
+  actions as workActions,
+  deskInfo,
+  rainChoices,
+  meetingFacts,
+  why,
+  lesson,
+  verdict,
+} from "./lesson";
+import { bench, scenario } from "./bench";
+import {
+  units,
+  permitted,
+  goals,
+  prompts,
+  responses,
+  brakes,
+  hazards,
+  proposed,
+} from "./shared.ts";
 import { guidance } from "./guidance.ts";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/baloo-2";
@@ -98,8 +124,7 @@ let s: State & { voted: number[]; now: number },
   offset = 0,
   world: ReturnType<typeof import("./world").office> | undefined,
   prev = -10,
-  worker: Worker | undefined,
-  editor: any,
+  editing = false,
   muted = true,
   audio: AudioContext | undefined,
   qr = "",
@@ -155,10 +180,6 @@ function message(text: string) {
   setTimeout(() => el.remove(), 3500);
 }
 function close() {
-  worker?.terminate();
-  worker = undefined;
-  editor?.destroy();
-  editor = undefined;
   dialog.close();
   dialog.innerHTML = "";
 }
@@ -258,18 +279,55 @@ socket.on("bubble", (i, m) => {
   message(s.players[i].name + " · " + m);
 });
 socket.on("state", (state) => {
+  const lastMessage = s?.messages.at(-1);
   s = state;
+  const m = s.messages.at(-1);
+  if (
+    m &&
+    m.from !== id &&
+    s.players[id]?.seat % 5 === m.to &&
+    JSON.stringify(m) !== JSON.stringify(lastMessage)
+  ) {
+    message(
+      s.players[m.from].name +
+        " · " +
+        responses[m.kind] +
+        ([0, 4].includes(m.kind)
+          ? " " + m.value + units[s.players[m.from].seat % 5]
+          : ""),
+    );
+    if (m.kind === 2) {
+      const f = brakes(proposed(s), s.stress);
+      drive(2, f.stops[2]);
+    }
+  }
   offset = s.now - Date.now();
   if (prev !== s.index) {
+    $("#toast")?.remove();
+    editing = false;
+    clearTimeout(driveTimer);
+    if ($("#drive")) $("#drive").hidden = true;
+    world?.inspect(false);
     close();
     slot = "";
     sound(820);
     prev = s.index;
+    const phaseNow = phase(s.index);
+    if (phaseNow.type === "Arbeit" && phaseNow.day === 0)
+      window.setTimeout(() => {
+        if (s.index === 1 && !editing) drive(0, true);
+      }, 1300);
+    if (phaseNow.type === "Ergebnis" && [1, 2].includes(phaseNow.day))
+      window.setTimeout(() => {
+        if (phase(s.index).type === "Ergebnis")
+          drive(5, false, s.policy === "Schaden minimieren");
+      }, 250);
+
     document.querySelector("aside")?.scrollTo(0, 0);
   }
   if (!$("#office")) {
     main.innerHTML = `<header>${logo}<div id="status"></div><nav>${btn("sound", icon("volume-x"), "light")}${btn("info", icon("info"), "light")}${btn("leave", icon("log-out"), "light")}</nav></header>
- <section class="game"><div class="board"><div id="metrics"></div><div id="office"></div><div id="tools">${btn("minus", icon("minus"), "light")}${btn("plus", icon("plus"), "light")}${btn("map", icon("map-pin") + " Orte", "light")}${id >= 0 ? btn("talk", icon("message-circle") + " Teamruf", "light") : ""}${btn("history", icon("book-open") + " Protokoll", "light")}</div></div><aside></aside></section>`;
+ <section class="game"><div class="board"><div id="metrics"></div><div id="office"></div><div id="drive" hidden></div><div id="tools">${btn("turnLeft", "↶", "light")}${btn("turnRight", "↷", "light")}${btn("minus", icon("minus"), "light")}${btn("plus", icon("plus"), "light")}${btn("map", icon("map-pin") + " Orte", "light")}${id >= 0 ? btn("talk", icon("message-circle") + " Teamruf", "light") : ""}${btn("history", icon("book-open") + " Protokoll", "light")}</div></div><aside></aside></section>`;
     import("./world").then((m) => {
       world = m.office(
         $("#office"),
@@ -278,15 +336,8 @@ socket.on("state", (state) => {
         (v) => socket.emit("action", "move", v),
         visit,
         (i) => {
-          if (
-            phase(s.index).type === "Arbeit" &&
-            s.players[id]?.seat % 5 === i &&
-            sessionStorage.getItem(
-              "brief-" + s.code + "-" + phase(s.index).day,
-            ) === "1" &&
-            !dialog.open
-          )
-            task();
+          if (!dialog.open && i === 5)
+            message("Am Prüfstand · wähle einen Testfall.");
         },
         elapsed,
       );
@@ -341,22 +392,11 @@ function render() {
   const demo = s.players.some((u) => u.bot);
   $("#status").innerHTML =
     `<b>${demo ? "Demo" : "Raum " + s.code}</b> · ${s.index < 0 ? "Lobby" : days[p.day] + " / " + (p.type === "Arbeit" ? "Teamzeit" : p.type)} <strong id="clock"></strong>${demo && s.end ? btn("skip", "Weiter →", "light") : ""}`;
-  $("#metrics").innerHTML =
-    s.index < 0
-      ? "<b>Empfang</b>"
-      : s.news.length
-        ? "<b>Fahrzeugprotokoll · drei Monate später</b>"
-        : days
-            .map(
-              (name, i) =>
-                '<span class="' +
-                (p.day === i ? "today" : i < p.day ? "past" : "") +
-                '">' +
-                (i < p.day ? "✓ " : "") +
-                name +
-                "</span>",
-            )
-            .join("");
+  $("#metrics").innerHTML = s.index < 0 ? "<b>Empfang</b>" : measures(s);
+  if (editing && $("#experiment")) {
+    clock();
+    return;
+  }
   panel();
   clock();
   icons();
@@ -395,7 +435,7 @@ function panel() {
         qr +
         '">' +
         btn("copy", icon("copy") + " Einladungslink kopieren", "light wide") +
-        "<p>Plant 3 Minuten für den Beitritt ein. Die Partie dauert bis zu 27 Minuten plus Pausen.</p>" +
+        "<p>Plant 2 Minuten für den Beitritt ein. Die Partie dauert bis zu 28 Minuten plus Pausen.</p>" +
         (s.players.filter((u) => u.online).length >= 2
           ? btn("start", "Partie starten →", "wide")
           : "<b>Ab zwei Personen kannst du starten.</b>");
@@ -409,148 +449,61 @@ function panel() {
         "<p>Laufe mit den Pfeiltasten oder klicke auf den Boden. Sobald die Lehrkraft startet, erhältst du deine Rolle.</p>";
 
     html += '<div class="roster">' + roster + "</div>";
+  } else if (p.type === "Einführung") {
+    html = me
+      ? badge(s, id) +
+        (s.ready.includes(id)
+          ? '<p class="reason">Du bist bereit. Warte auf die anderen.</p>'
+          : btn("ready", "Ich bin bereit →", "wide"))
+      : '<small>Einführung</small><h2>Willkommen bei VIA</h2><p>Alle lesen ihren Ausweis. Lasst jede Abteilung ihr Ziel nennen.</p><div class="roster">' +
+        roster +
+        "</div>";
+    html +=
+      '<p class="muted">' +
+      s.ready.length +
+      " von " +
+      s.players.filter((u) => !u.bot).length +
+      " bereit · Montag beginnt, wenn alle bereit sind oder die Zeit abläuft.</p>";
   } else if (s.news.length) {
-    const outcome = p.type === "Drei Monate später";
-    html = outcome
-      ? `<small>Fahrbericht · 3 Monate später</small><h2>${s.release}</h2><p>${s.news[1]}</p><p class="reason">${s.history
-          .filter((l) => l.text.includes(" zu ") && l.day < 4)
-          .map((l) => days[l.day] + " · " + l.text)
-          .join(
-            "<br>",
-          )}</p><h3>Diskutiert zu zweit</h3><p>Wem hilft eure Regel? Wer trägt das Risiko?</p>`
-      : ethics();
-    if (outcome)
-      html +=
-        btn("news", "Folgen für die Firma", "wide") +
-        btn("sheet", "Arbeitsblatt ansehen", "light wide");
-    else if (!html.includes('data-a="sheet"'))
-      html += btn("sheet", "Direkt zum Arbeitsblatt", "text");
+    html =
+      p.type === "Drei Monate später"
+        ? "<small>3 Monate später</small><h2>" +
+          s.release +
+          "</h2><p>" +
+          s.news[1] +
+          '</p><div class="focus">' +
+          s.news[4] +
+          "</div>" +
+          btn("news", "Warum ist das passiert?", "wide") +
+          btn("report", "Fahrzeugbericht", "wide light")
+        : "<small>Dein Urteil</small><h2>Würdest du wieder so entscheiden?</h2><p>" +
+          verdict(s, 2) +
+          "</p><p>Erkläre erst die Folgen für alle. Prüfe dann, ob du die Regel für jede Firma wollen kannst.</p>" +
+          btn("sheet", "Mein Urteil festhalten", "wide") +
+          btn("news", "Folgen nachlesen", "wide light") +
+          btn("helpEthics", "Hilfe · Gründe zuordnen", "text");
   } else if (p.type === "Arbeit") {
-    const dayResult = recap(d);
-    if (!me) {
-      html = `<small>Spielleitung</small><h2>${headlines[d]}</h2><p>${scenes[d]}</p><b>${Object.keys(s.submissions).length} von ${s.players.length} Tests</b><div class="roster">${roster}</div><p>${rotation[d] < 0 ? "Die Teams besprechen ihre Testwerte." : "Gleich beginnt die Fishbowl. Jedes Mitglied des Innenkreises hat 15 Sekunden."}</p>`;
-    } else {
-      const role = roleOf(s, seat, d),
-        done = s.submissions[seat] !== undefined;
-      const team = s.players
-        .filter((u) => u.seat % 5 === k)
-        .sort((a, b) => a.seat - b.seat);
-      const rep = team.find((u) => circle.includes(u.seat))!;
-      const members = team
-        .filter((u) => u !== me)
-        .map((u) => u.name)
-        .join(" und ");
-      const action =
-        rotation[d] >= 0 && !rep
-          ? "Du bist im Außenkreis. Bereite einen Einwand vor."
-          : s.players.some((u) => u.bot)
-            ? "Vergleiche deinen Wert mit beiden Bots. Welchen Wert würdest du dem Team empfehlen?"
-            : rotation[d] < 0
-              ? "Besprecht im Team, was euer Wert für Lea bedeutet."
-              : role === 2
-                ? "Du sprichst gleich im Innenkreis. Bereite eine Empfehlung vor."
-                : "Gib " + rep.name + " einen Grund für eure Empfehlung.";
-      const identity = `<small class="tag" style="--team:${colors[k]}">${names[k]}</small>`;
-      const summary = `<div class="summary"><b>Gestern</b> ${dayResult}<br>Team · ${s.stress >= 60 ? "erschöpft" : s.stress >= 40 ? "unter Druck" : "im Zeitplan"}</div>`;
-      const assignment = btn(
-        "task",
-        done
-          ? "Erneut testen · " + s.submissions[seat]
-          : "Zum Test · " + tasks[k][0] + " →",
-        done ? "light wide" : "wide",
-      );
-      if (
-        !done &&
-        sessionStorage.getItem("brief-" + s.code + "-" + d) !== "1"
-      ) {
-        html =
-          identity +
-          "<h2>" +
-          (d === 0 ? "Willkommen bei VIA" : headlines[d]) +
-          "</h2>" +
-          (d === 0
-            ? "<p>Bis Freitag muss das Taxi fahren. Zwölf Jobs stehen auf dem Spiel.</p><h3>Deine Rolle</h3><p>" +
-              interests[k] +
-              "</p><p>" +
-              (members
-                ? "Dein Team · " + members
-                : "Du vertrittst deinen Bereich allein. Tausche dich mit den anderen aus.") +
-              "</p>"
-            : summary) +
-          '<div class="focus"><b>Heute · ' +
-          (d === 0 ? headlines[d] : tasks[k][0]) +
-          "</b><p>" +
-          scenes[d] +
-          "</p></div>" +
-          btn("begin", "Mein Auftrag " + icon("arrow-right"), "wide");
-      } else {
-        html =
-          identity +
-          "<h2>" +
-          (done ? "Wert eingereicht" : tasks[k][0]) +
-          "</h2>" +
-          (done
-            ? "<p>" +
-              action +
-              "</p><b>" +
-              tasks[k][2] +
-              '</b><div class="teamValues">' +
-              team
-                .map(
-                  (u) =>
-                    "<div><span>" +
-                    u.name +
-                    "</span><b>" +
-                    (s.submissions[u.seat] ?? "…") +
-                    "</b></div>",
-                )
-                .join("") +
-              '</div><p class="muted">' +
-              (team.every((u) => s.submissions[u.seat] !== undefined)
-                ? (team.length === 3
-                    ? "Mittlerer Wert · "
-                    : team.length === 2
-                      ? "Gerundeter Durchschnitt · "
-                      : "Dein Wert gilt · ") +
-                  teamValue(team.map((u) => s.submissions[u.seat])) +
-                  "."
-                : "Noch fehlen Tests. Zwei Werte werden gemittelt, bei drei gilt der mittlere.") +
-              "</p>"
-            : "<p>" +
-              [
-                "Pro 1.000 € für Tests steigt die Sicherheit um drei Punkte. Das Geld fehlt für die nächsten Tage.",
-                "Du legst fest, ab wann das Taxi bremst. Eine kleine Zahl bedeutet früheres Bremsen.",
-                "Die Kamera sieht bei Regen zu wenig. Wie viele Punkte soll sie dazurechnen?",
-                "Du wählst, welchen Prüfwert ihr dem Kunden versprecht. Zu viel versprochen? Dann sinkt das Vertrauen.",
-                "Dein Mindestwert entscheidet mit, ob das Taxi auch bei Regen fahren darf.",
-              ][k] +
-              '</p><div class="focus"><b>' +
-              [
-                "Mach einen Vorschlag",
-                "Prüfe einen Grenzfall",
-                "Stimme dich ab",
-              ][role] +
-              "</b><p>" +
-              (!members
-                ? "Teste deinen Wert, reiche ihn ein und erkläre den anderen deine Wahl."
-                : [
-                    "Wähle einen Wert, teste ihn und reiche ihn ein.",
-                    "Teste einen besonders hohen oder niedrigen Wert und reiche ihn ein.",
-                    s.players.some((u) => u.bot)
-                      ? "Teste einen eigenen Wert. Vergleiche ihn nach der Abgabe mit den beiden anderen."
-                      : "Frag " +
-                        members +
-                        " nach einem Wert. Teste ihn und reiche ihn ein.",
-                  ][role]) +
-              "</p></div>") +
-          assignment +
-          "<h3>Gespräch im Team</h3><p>" +
-          (done ? questions[d] : missions[d][k]) +
-          "</p>" +
-          (done ? "" : '<p class="muted">' + action + "</p>");
-      }
-      html += btn("role", "Rolle & Tagesrückblick", "text");
-    }
+    if (!me)
+      html =
+        "<small>Spielleitung · " +
+        days[d] +
+        "</small><h2>" +
+        headlines[d] +
+        "</h2><p>" +
+        scenes[d] +
+        '</p><div class="focus">' +
+        prompts[d] +
+        "</div><h3>" +
+        Object.keys(s.submissions).length +
+        " von " +
+        s.players.length +
+        ' Beiträgen</h3><div class="roster">' +
+        roster +
+        "</div><p>Besucht die anderen Bereiche. Vergleicht zwei Versuche, bevor ihr euch festlegt.</p>" +
+        btn("report", "Fahrzeugbericht", "light wide");
+    else if (sessionStorage.getItem("brief-" + s.code + "-" + d) !== "1")
+      html = chapter(s, id, d);
+    else html = workActions(s, id, d);
   } else {
     const optionsNow = options(s),
       cast = s.voted.includes(seat),
@@ -570,62 +523,84 @@ function panel() {
       "</small><h2>" +
       headlines[d] +
       "</h2>";
-    if (p.type === "Versammlung")
+    if (p.type !== "Ergebnis") {
+      html += "<b>" + prompts[d] + "</b><p>" + meetingFacts(s, d) + "</p>";
+      if (p.type === "Versammlung")
+        html +=
+          '<p class="reason">Sprecht jetzt laut. Nur diese Personen stimmen ab · ' +
+          circle
+            .map((seat) => s.players.find((u) => u.seat === seat)?.name)
+            .join(", ") +
+          ".</p>";
+      if (d === 3)
+        html += btn("rain", "Kosten und Risiken vergleichen", "wide light");
+      if (d === 4)
+        html +=
+          '<p class="limit">' +
+          (limits(s).join(" · ") || "Alle gemeldeten Prüfgrenzen erreicht.") +
+          "</p>" +
+          btn("report", "Fahrzeugbericht", "wide light");
+      if (s.focusNote >= 0)
+        html += '<p class="reason">' + s.notes[s.focusNote] + "</p>";
+    }
+    if (p.type === "Versammlung" || p.type === "Diskussion") {
+      const value = me ? s.submissions[seat] : undefined;
       html +=
-        "<p>" +
-        scenes[d] +
-        "</p><p class=reason>Ihr sprecht im Klassenraum. Der Innenkreis stimmt ab. Heute im Innenkreis · " +
-        s.players
-          .filter((u) => circle.includes(u.seat))
-          .map((u) => u.name)
-          .join(", ") +
-        ".</p>";
-    if (p.type === "Positionen" || p.type === "Abstimmung")
-      html +=
-        "<p>" +
-        [
-          "",
-          "Geradeaus riskieren drei Menschen je 40 %. Beim Ausweichen trägt Lea 60 % allein.",
-          "Dürfen Fahrgäste für 8.000 € immer Vorrang bekommen?",
-          "",
-          "Dürfen wir Fahrgäste mitnehmen?",
-        ][d] +
-        "</p>";
-    if (d === 4 && p.type !== "Ergebnis")
-      html +=
-        '<p class="limit">' +
-        (limits(s).length
-          ? "Nur trocken möglich · " + limits(s).join(", ")
-          : "Alle Prüfgrenzen erreicht. Das Team entscheidet.") +
-        "</p>";
-    if ((d === 1 || d === 2) && p.type === "Diskussion")
-      html +=
-        '<p class="limit">' +
-        (d === 1
-          ? "Utilitarismus · Bei 100 gleichen Fahrten wären im Mittel 120 Verletzte zu erwarten oder 60 beim Ausweichen. Was zählt außer der Zahl noch?"
-          : "Kant · Könnt ihr wollen, dass jede Firma nach dieser Regel handelt? Behandelt ihr jemanden bloß als Mittel?") +
-        "</p>";
+        '<div class="summary"><b>Euer Test</b> · ' +
+        s.tests.filter(Boolean).length +
+        "/5 bestanden · Bremsgrenze " +
+        s.params[1] +
+        (value === undefined
+          ? ""
+          : "<br>Dein Vorschlag · " +
+            value +
+            units[k] +
+            " · übernommen für den Bereich · " +
+            s.params[k] +
+            units[k]) +
+        "</div>";
+    }
     html += guidance(s, id, elapsed());
+    if (p.type === "Ergebnis")
+      html +=
+        "<p>" +
+        verdict(s, d) +
+        "</p>" +
+        (d === 1 || d === 2
+          ? '<div class="focus">' + lesson(s, d) + "</div>"
+          : "") +
+        btn("why" + d, "Folgen ansehen", "text");
     if (p.type === "Positionen") html += '<b id="speech"></b>';
-    if (p.type === "Diskussion" && s.floorId < 0 && s.players.length > 2)
+    if (
+      p.type === "Diskussion" &&
+      d !== 3 &&
+      s.floorId < 0 &&
+      s.players.length > 2
+    )
       html += '<b id="guestTime"></b>';
     if (voting)
-      html += optionsNow.map((t, i) => btn("vote" + i, t, "wide")).join("");
-    else if (!poll && p.type !== "Ergebnis")
+      html += optionsNow
+        .map((t, i) =>
+          permitted(s, i)
+            ? btn("vote" + i, t, "wide")
+            : '<p class="muted">' + t + " · gesperrt</p>",
+        )
+        .join("");
+    else if (!poll && p.type !== "Ergebnis" && d !== 3)
       html +=
-        '<div class="alternatives"><div>A　' +
-        optionsNow[0] +
-        "</div><div>B　" +
-        optionsNow[1] +
-        "</div></div>";
+        '<div class="alternatives">' +
+        optionsNow.map((t) => "<div>" + t + "</div>").join("") +
+        "</div>";
     if (outside) {
       html +=
         btn("note", "Einwand einreichen", "wide") +
-        (s.queue.includes(id)
-          ? "<p>Gastplatz · Runde " + (s.queue.indexOf(id) + 1) + " von 3</p>"
-          : s.queue.length >= 3
-            ? "<p>Alle Gastplätze sind vergeben.</p>"
-            : btn("guest", "Gastplatz anfragen", "light wide"));
+        (d === 3
+          ? ""
+          : s.queue.includes(id)
+            ? "<p>Gastplatz · Runde " + (s.queue.indexOf(id) + 1) + " von 3</p>"
+            : s.queue.length >= 3
+              ? "<p>Alle Gastplätze sind vergeben.</p>"
+              : btn("guest", "Gastplatz anfragen", "light wide"));
     }
     if (!poll && p.type !== "Ergebnis")
       html += s.notes
@@ -636,7 +611,11 @@ function panel() {
     if (poll)
       html += "<p>" + s.voted.length + " von " + circle.length + " Stimmen</p>";
     if (p.type !== "Ergebnis" && !voting)
-      html += btn("caseinfo", "Fall & Perspektive", "text");
+      html += btn(
+        "caseinfo",
+        d > 2 ? "Ethikhilfe" : "Testdaten ansehen",
+        "text",
+      );
   }
   if (!me && s.index >= 0 && s.end) {
     const floor =
@@ -644,6 +623,9 @@ function panel() {
         ? '<details id="floor" ' +
           ($("#floor")?.hasAttribute("open") ? "open" : "") +
           "><summary>Wort erteilen</summary>" +
+          s.notes
+            .map((note, i) => btn("highlight" + i, note, "wide light"))
+            .join("") +
           btn("autoFloor", "Automatisch", "light") +
           s.players
             .map((u, i) =>
@@ -674,79 +656,8 @@ function panel() {
   );
   icons();
 }
-function recap(d: number) {
-  if (!d) return "Freitag entscheidet ihr über die erste Taxifahrt.";
-  const logs = s.history.filter((l) => l.day === d - 1);
-  const vals = logs[0]?.params || s.params;
-  return [
-    "",
-    "Die Bremse reagiert ab " +
-      vals[1] +
-      " Punkten. Bei einem Ball meldet die Kamera " +
-      (35 + vals[2]) +
-      ". " +
-      (35 + vals[2] >= vals[1]
-        ? "Der Lieferwagen fährt auf."
-        : "Der Ball rollt vorbei."),
-    "Ihr habt entschieden · " + logs.at(-1)?.text,
-    "Kundenvertrag · " + logs.at(-1)?.text,
-    s.rain
-      ? "Der Regentest ist bestanden. Prüft heute die letzte Version."
-      : "Die Kamera hat den Regentest nicht bestanden. Nur Trockenbetrieb kommt infrage.",
-  ][d];
-}
-function explainTest(k: number, v: number) {
-  const { input, yes } = test(k, v, s);
-  const amount = (n: number) => n.toLocaleString("de-DE") + " €";
-  return [
-    "Mit " +
-      amount(v * 1000) +
-      " für Tests bleiben heute nach den Löhnen " +
-      amount(s.money - 7000 - v * 1000) +
-      ". " +
-      (yes
-        ? "Der längere Test ist bezahlbar."
-        : "Für den langen Test braucht ihr 3.000 €."),
-    "Die Kamera meldet " +
-      input +
-      " Punkte. Ab " +
-      v +
-      " bremst das Taxi. " +
-      (yes
-        ? "Eine frühe Bremsung kann auch den Wagen dahinter gefährden."
-        : "Eine niedrigere Grenze löst die Bremse früher aus."),
-    "45 Punkte plus " +
-      v +
-      " ergeben " +
-      (45 + v) +
-      ". Die Bremse reagiert ab " +
-      s.params[1] +
-      ". " +
-      (yes
-        ? "Auch ein Ball kann jetzt einen Fehlalarm auslösen."
-        : "Erhöht den Zuschlag oder bittet die Entwicklung, früher zu bremsen."),
-    "Du versprichst " +
-      v +
-      " %, der Prüfwert liegt bei " +
-      input +
-      " %. " +
-      (yes
-        ? "Das könnt ihr heute belegen."
-        : input < bounds[k][0]
-          ? "Selbst das kleinste Ziel liegt darüber. Frag die Geschäftsführung, wie viel Geld für weitere Tests bleibt."
-          : "Bleibt der Prüfwert darunter, verliert ihr Vertrauen. Versuche ein kleineres Versprechen."),
-    "Du verlangst " +
-      v +
-      " %, das Taxi erreicht " +
-      input +
-      " %. " +
-      (yes
-        ? "Deine Grenze ist erfüllt. Die Regenprobe zählt zusätzlich."
-        : "Mit deiner Grenze dürfte es nur bei trockenem Wetter fahren."),
-  ][k];
-}
 function ethics() {
-  const accepted = s.policy === "Insassen bevorzugen";
+  const accepted = s.choices[2] === 1;
   const key = "argument-" + s.code;
   const i = Number(sessionStorage.getItem(key) || 0);
   const examples = [
@@ -756,7 +667,7 @@ function ethics() {
   return (
     "<small>Mittwoch · " +
     (accepted ? "Vertrag angenommen" : "Vertrag abgelehnt") +
-    "</small><h2>Wer bekommt Vorrang?</h2><p>8.000 € dafür, dass Fahrgäste immer zuerst geschützt werden. Zwei Kollegen lehnen ab.</p>" +
+    "</small><h2>Wer bekommt Vorrang?</h2><p>15.000 € dafür, dass Fahrgäste immer zuerst geschützt werden. Zwei Kollegen lehnen ab.</p>" +
     (i < 2
       ? '<div class="focus"><b>Argument ' +
         (i + 1) +
@@ -799,173 +710,87 @@ function lens(d: number) {
     '<div class="focus"><b>' +
     (d === 1 ? "Utilitarismus" : "Kants kategorischer Imperativ") +
     "</b><p>" +
-    (d === 1
-      ? "Vergleiche Nutzen und Schaden für alle. Wiegen die gesicherten Jobs und der Schutz der Fahrgäste das Risiko für andere auf?"
-      : "Kannst du wollen, dass jede Firma zahlenden Gästen Vorrang gibt? Werden Menschen auf der Straße bloß als Mittel benutzt?") +
+    (phase(s.index).day === 3
+      ? d === 1
+        ? "Was rettet die meisten Jobs, ohne Unfälle zu riskieren? Berücksichtige auch die Folgen eines Rückrufs."
+        : "Könntest du wollen, dass jede Firma bekannte Fehler verschweigt? Können Fahrgäste dann selbst entscheiden?"
+      : d === 1
+        ? "Vergleiche Nutzen und Schaden für alle. Wiegen die gesicherten Jobs und der Schutz der Fahrgäste das Risiko für andere auf?"
+        : "Kannst du wollen, dass jede Firma zahlenden Gästen Vorrang gibt? Werden Menschen auf der Straße bloß als Mittel benutzt?") +
     "</p></div>"
   );
 }
 function roleCard() {
-  const d = phase(s.index).day,
-    seat = s.players[id].seat,
-    k = seat % 5;
-  modal(
-    names[k],
-    "<p>" +
-      interests[k] +
-      "</p><b>Heute · " +
-      jobs[roleOf(s, seat, d)] +
-      "</b><p>" +
-      scenes[d] +
-      "</p><p>" +
-      tasks[k][4 + roleOf(s, seat, d)] +
-      "</p><p>" +
-      recap(d) +
-      "</p>",
-  );
+  modal("Dein Ausweis", badge(s, id));
+}
+let driveTimer = 0;
+function drive(i: number, stop: boolean, swerve = false) {
+  const el = $("#drive");
+  if (!el) return;
+  clearTimeout(driveTimer);
+  el.hidden = false;
+  el.innerHTML =
+    "<small>Prüfstand · " +
+    (hazards[i] || "Unfallregel") +
+    "</small><br><b>" +
+    (i === 5
+      ? swerve
+        ? "Das Taxi weicht aus. Lea trägt das Risiko."
+        : "Drei Menschen bleiben gefährdet."
+      : stop
+        ? i < 2
+          ? "Fehlalarm · Gefahr für den Lieferwagen"
+          : "Rechtzeitig gebremst"
+        : i < 2
+          ? "Keine unnötige Bremsung"
+          : "Gefahr übersehen") +
+    "</b>";
+  world?.inspect(true, i, stop, swerve);
+  sound(270);
+  driveTimer = window.setTimeout(() => {
+    el.hidden = true;
+    world?.inspect(false);
+  }, 3400);
 }
 function visit(i: number) {
+  close();
   world?.go(i);
-  if (
-    s.index >= 0 &&
-    phase(s.index).type === "Arbeit" &&
-    s.players[id]?.seat % 5 === i
-  ) {
-    message("Unterwegs zu " + places[i]);
+  if (phase(s.index).type !== "Arbeit") {
+    message(places[i]);
     return;
   }
-  const detail = [...interests, "Teststand · " + s.progress + " % fertig."];
-  message(places[i] + " · " + detail[i]);
+  if (i === 5) {
+    const f = brakes(proposed(s), s.stress);
+    drive(2, f.stops[2]);
+    return;
+  }
+  modal(places[i], deskInfo(s, id, i));
 }
-async function task() {
-  if (phase(s.index).type !== "Arbeit" || id < 0) return;
-  const seat = s.players[id].seat,
-    k = seat % 5,
-    t = tasks[k],
-    b = bounds[k];
-  let n = s.submissions[seat] ?? s.params[k];
-  modal(
-    t[0],
-    '<b id="timeLeft">' +
-      $("#clock").textContent +
-      "</b><p>" +
-      t[3] +
-      '</p><b id="step">1 · Wert einstellen</b><div id="py">Editor lädt …</div><label>' +
-      t[2] +
-      ' · <b id="num">' +
-      n +
-      '</b></label><input type="range" min="' +
-      b[0] +
-      '" max="' +
-      b[1] +
-      '" value="' +
-      n +
-      '"><p id="sample"></p>' +
-      btn("run", icon("play") + " 2 · Testlauf", "wide") +
-      '<div id="res" aria-live="polite"></div><p>Du kannst den Regler bis zum Einreichen beliebig oft verändern und neu testen.</p>',
+function back() {
+  editing = false;
+  panel();
+  $("aside").scrollTop = 0;
+}
+function task(policy = false) {
+  const d = phase(s.index).day;
+  if (id < 0 || phase(s.index).type !== "Arbeit") return;
+  close();
+  editing = true;
+  world?.go(s.players[id].seat % 5);
+  $("aside").innerHTML = '<section id="experiment"></section>';
+  $("aside").scrollTop = 0;
+  if (policy) scenario($("#experiment"), d, s.choices[1] === 1, drive);
+  else bench($("#experiment"), () => s, id, drive);
+}
+function helpEthics() {
+  modal("Zwei Begründungen", ethics());
+}
+function sendSignal(to: number, kind: number) {
+  socket.emit("action", "signal", [to, kind], (ok: boolean) =>
+    message(
+      ok ? "Nachricht verschickt." : "Bitte kurz warten und erneut versuchen.",
+    ),
   );
-  const el = $("#py");
-  const [{ EditorView, basicSetup }, { python }, { oneDark }] =
-    await Promise.all([
-      import("codemirror"),
-      import("@codemirror/lang-python"),
-      import("@codemirror/theme-one-dark"),
-    ]);
-  if (!el.isConnected) return;
-  el.innerHTML = "";
-  const range = $("input[type=range]") as HTMLInputElement;
-  const sample = test(k, n, s);
-  $("#sample").textContent =
-    "Testwert: " +
-    sample.input +
-    " · " +
-    [
-      "Kosten des Langzeittests",
-      "Kamerawert mit Zuschlag",
-      "Nötiger Zuschlag",
-      "Aktuelle Sicherheit",
-      "Aktuelle Sicherheit",
-    ][k];
-  const valid = () => {
-    const str = editor.state.doc.toString(),
-      num = Number(str.split("\n")[1]?.split(" = ")[1]);
-    return Number.isInteger(num) &&
-      num >= b[0] &&
-      num <= b[1] &&
-      str === test(k, num, s).code
-      ? num
-      : null;
-  };
-  editor = new EditorView({
-    doc: sample.code,
-    parent: el,
-    extensions: [
-      basicSetup,
-      python(),
-      oneDark,
-      EditorView.updateListener.of((u) => {
-        if (u.docChanged) {
-          const v = valid();
-          $("#num").textContent = String(v ?? "–");
-          if (v !== null) range.value = String(v);
-          $("#res").innerHTML = "";
-          sound(220);
-        }
-      }),
-    ],
-  });
-  range.oninput = () =>
-    editor.dispatch({
-      changes: {
-        from: 0,
-        to: editor.state.doc.length,
-        insert: test(k, +range.value, s).code,
-      },
-    });
-  $("[data-a=run]").onclick = () => {
-    const v = valid();
-    if (v === null)
-      return message(
-        "Nur die Zahl in Zeile 2 ändern. Der Regler stellt die Vorlage wieder her.",
-      );
-    const data = test(k, v, s);
-    worker?.terminate();
-    const w = (worker = new Worker("./runner.js"));
-    $("#res").textContent = "Python startet …";
-    const fail = () => {
-      if (worker === w) {
-        w.terminate();
-        worker = undefined;
-        $("#res").textContent =
-          "Python konnte nicht starten. Versuche es erneut.";
-      }
-    };
-    setTimeout(fail, 20000);
-    w.onerror = fail;
-    w.onmessage = (e) => {
-      if (worker !== w) return;
-      if (e.data.error || e.data[0][0] !== data.yes) return fail();
-      w.terminate();
-      worker = undefined;
-      if (valid() !== v) return;
-      $("#res").innerHTML =
-        '<div class="focus"><b>' +
-        data.labels[+!data.yes] +
-        " (" +
-        (data.yes ? "True" : "False") +
-        ")</b><p>" +
-        explainTest(k, v) +
-        "</p></div>" +
-        btn("submit" + v, "3 · Testwert einreichen", "dark wide");
-      $("#res").scrollIntoView({ block: "nearest" });
-    };
-    w.postMessage({
-      code: data.code,
-      name: "pruefen",
-      args: ["wert"],
-      cases: [[data.input]],
-    });
-  };
 }
 function sheet() {
   modal(
@@ -978,10 +803,10 @@ function sheet() {
       "</p>" +
       [
         "1. Meine Rolle · Wen wollte ich schützen?",
-        "2. 8.000 € für Vorrang der Fahrgäste. Unser Team entschied …",
+        "2. Warum hat unser Team so über den Vertrag entschieden?",
         "3a. Utilitarismus · Wer gewinnt, wer trägt das Risiko? Insgesamt …",
         "3b. Kant · Könnte ich wollen, dass jedes Taxi so handelt? Warum?",
-        "4. Mein Urteil · Ich würde den Vertrag …, weil …",
+        "4. Heute würde ich …, weil …",
       ]
         .map(
           (q, i) =>
@@ -1030,6 +855,33 @@ document.addEventListener("click", (e) => {
     ]);
     return;
   }
+  if (a.startsWith("metric")) {
+    modal(
+      ["Firmenkonto", "Entwicklung", "Sicherheitstests", "Teamstress"][num],
+      metricInfo(s, num),
+    );
+    return;
+  }
+  if (a.startsWith("highlight")) {
+    socket.emit("action", "moderate", [s.index, "highlight", num]);
+    return;
+  }
+  if (a.startsWith("signal")) {
+    close();
+    sendSignal(Math.floor(num / 10), num % 10);
+    return;
+  }
+  if (a.startsWith("pair")) {
+    close();
+    sendSignal(num, 2);
+    const f = brakes(proposed(s), s.stress);
+    drive(2, f.stops[2]);
+    return;
+  }
+  if (a.startsWith("why")) {
+    modal("Was hat sich verändert?", why(s, num, s.players[id]?.seat));
+    return;
+  }
   if (a.startsWith("look")) {
     selected = num;
     document
@@ -1048,7 +900,9 @@ document.addEventListener("click", (e) => {
     return;
   }
   const kind = a.replace(/\d+$/, "");
-  if (["start", "vote", "guest", "submit", "noteItem"].includes(kind)) {
+  if (
+    ["ready", "start", "vote", "guest", "submit", "noteItem"].includes(kind)
+  ) {
     socket.emit(
       "action",
       kind === "submit" ? "test" : kind === "noteItem" ? "note" : kind,
@@ -1057,7 +911,7 @@ document.addEventListener("click", (e) => {
         if (ok) {
           close();
           sound();
-          if (kind === "submit") $("aside").scrollTop = 0;
+          if (kind === "submit") back();
           if (kind === "submit")
             message("Test gespeichert. Besprecht die Folgen!");
         } else message("Zurzeit nicht möglich. Prüfe Phase und Plätze.");
@@ -1066,6 +920,19 @@ document.addEventListener("click", (e) => {
     return;
   }
   const actions: Record<string, () => void> = {
+    helpEthics,
+    back,
+    scenario: () => task(true),
+    continueLab: () => task(),
+    turnLeft: () => world?.turn(-1),
+    turnRight: () => world?.turn(1),
+    yesterday: () => modal("Gestern", explanation(s, phase(s.index).day - 1)),
+    rain: () =>
+      modal(
+        "Der Regenfehler",
+        rainChoices.map((c) => "<p>" + c + "</p>").join("") + lens(1) + lens(2),
+      ),
+    report: () => modal("VIA T1 · Prüfbericht", report(s)),
     consequence: () => classify(0),
     rule: () => classify(1),
     continueEthics: () => {
@@ -1074,25 +941,37 @@ document.addEventListener("click", (e) => {
         key,
         String(Number(sessionStorage.getItem(key) || 0) + 1),
       );
-      panel();
+      helpEthics();
       $("aside").scrollTop = 0;
     },
     repeat: () => {
       sessionStorage.removeItem("argument-" + s.code);
-      panel();
+      helpEthics();
       $("aside").scrollTop = 0;
     },
     begin: () => {
       sessionStorage.setItem("brief-" + s.code + "-" + phase(s.index).day, "1");
-      panel();
-      $("aside").scrollTop = 0;
+      const d = phase(s.index).day;
+      if (d === 1 || d === 2) task(true);
+      else if (d === 4)
+        (back(),
+          modal(
+            "Freitagsprüfung",
+            report(s) + btn("close", "Zum Auftrag", "wide"),
+          ));
+      else back();
     },
     role: roleCard,
     skip: () => socket.emit("action", "skip", s.index),
     news: () =>
       modal(
         "Drei Monate später",
-        s.news.map((t) => "<p>" + t + "</p>").join(""),
+        s.news.map((t) => "<p>" + t + "</p>").join("") +
+          days
+            .map((day, i) =>
+              btn("why" + i, day + " · Was wäre anders?", "light wide"),
+            )
+            .join(""),
       ),
     caseinfo: () => {
       const d = phase(s.index).day;
@@ -1101,14 +980,15 @@ document.addEventListener("click", (e) => {
         "<p>" +
           scenes[d] +
           "</p>" +
-          (d === 4 ? lens(1) + lens(2) : lens(d)) +
+          report(s) +
+          (d >= 3 ? lens(1) + lens(2) : "") +
           "<p>" +
           s.notes.slice(-5).join("<br>") +
           "</p>",
       );
     },
     close,
-    task,
+    task: () => task(),
     sheet,
     print: () => window.print(),
     leave: () => {

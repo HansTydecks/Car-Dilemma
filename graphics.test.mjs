@@ -15,6 +15,7 @@ for (const mode of ["software", "webgl2"]) {
     await p.goto(process.env.URL || "http://localhost:3000/");
     const click = (a) => p.click("[data-a=" + a + "]");
     await click("demo");
+    await click("ready");
     await p.waitForSelector("canvas[data-renderer=" + mode + "]");
     await p.waitForSelector(".nameplate.mine");
     const pos = () =>

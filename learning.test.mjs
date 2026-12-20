@@ -1,66 +1,112 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-const b = await chromium.launch({
+const browser = await chromium.launch({
   executablePath: process.env.CHROME || "/usr/bin/chromium",
-  args: ["--no-sandbox"],
+  args: ["--no-sandbox", "--disable-webgl"],
 });
 try {
-  const p = await b.newPage({ viewport: { width: 1280, height: 768 } });
-  const errors = [];
-  p.on("pageerror", (e) => errors.push(e.message));
+  const p = await browser.newPage({ viewport: { width: 1366, height: 808 } }),
+    errors = [];
+  p.setDefaultTimeout(16000);
+  p.on("pageerror", (e) => {
+    errors.push(e.message);
+    console.log(e.message);
+  });
   const click = (a) =>
     p
       .locator('[data-a="' + a + '"]')
       .first()
-      .click({ timeout: 15000 });
-  const shot = (name) => p.screenshot({ path: "/tmp/" + name + ".png" });
-  const read = async () =>
-    console.log((await p.locator("aside").innerText()).replaceAll("\n", " "));
-  await p.goto(process.env.URL || "http://localhost:3000");
+      .click();
+  const read = async (selector = "aside") => {
+    let text = await p.locator(selector).innerText();
+    console.log(text.replaceAll("\n", " "));
+    assert.doesNotMatch(text, /undefined|NaN|null/);
+  };
+  const shot = async (n) => p.screenshot({ path: "/tmp/v2-" + n + ".png" });
+  await p.goto(process.env.URL || "http://localhost:3242");
   await click("demo");
-  await p.waitForSelector("canvas");
-  await p.waitForTimeout(1100);
-  await shot("day");
-  for (let i = 0; i < 22; i++) {
+  await p.waitForSelector(".nameplate.mine");
+  await read();
+  await shot("intro");
+  await click("ready");
+  await p.waitForSelector("[data-a=begin]");
+  let day = 0;
+  for (let i = 0; i < 25; i++) {
     const status = await p.locator("#status").innerText();
-    console.log(i, status);
+    console.log(i, status.replaceAll("\n", " "));
+    await read();
     if (status.includes("Teamzeit")) {
-      await read();
+      day++;
+      if (day === 1) await shot("monday");
       await click("begin");
-      await read();
-      await click("task");
-      await p.waitForSelector(".cm-content");
-      await p.locator("input[type=range]").press("ArrowRight");
+      if (day === 5) await click("close");
+      if (day === 2 || day === 3) {
+        await click("runRule");
+        await p.waitForSelector("#resultRule p");
+        await read();
+        if (day === 2)
+          await p.locator("input[type=range]").first().press("Home");
+        else await p.locator("select").selectOption({ index: 1 });
+        await click("runRule");
+        await p.waitForSelector("#resultRule p");
+        await read();
+        await click("continueLab");
+      } else {
+        await read();
+        await click("task");
+      }
+      const range = p.locator("input[type=range]").first();
+      await range.press("ArrowRight");
       await click("run");
       await p.waitForSelector("[data-a^=submit]");
-      if (!i) {
-        await shot("testresult");
-        console.log(await p.locator("dialog").innerText());
+      if (day === 1) {
+        await read();
+        await shot("trial");
+        await range.press("Home");
+        await click("run");
+        await p.waitForSelector("[data-a^=submit]");
+        assert.equal(await p.locator(".attempt").count(), 2);
+        await click("attempt1");
+        await p.waitForSelector("[data-a^=submit]");
       }
       await p.locator("[data-a^=submit]").click();
-      await p.waitForSelector("aside .teamValues", {timeout: 5000});
+      await p.waitForSelector(".teamValues");
       await read();
-    } else {
-      await read();
-      if (await p.locator("[data-a=vote1]").count()) await click("vote1");
-      if (status.includes("Reflexion")) {
-        await shot("reflection");
-        await click("rule");
-        assert.match(await p.locator("#why").innerText(), /Versuche/);
-        await click("consequence");
-        await click("continueEthics");
-        await click("rule");
-        await click("continueEthics");
-        await shot("comparison");
-        await click("sheet");
-        console.log(await p.locator("dialog").innerText());
+      if (day === 1) {
+        await click("map");
+        await click("place3");
+        await read("dialog");
         await click("close");
       }
+    } else if (status.includes("Positionen") && day === 2)
+      await shot("meeting");
+    else if (status.includes("Abstimmung")) {
+      if (await p.locator("[data-a=vote1]").count()) await click("vote1");
+    } else if (status.includes("Drei Monate")) {
+      await click("news");
+      await click("why2");
+      await read("dialog");
+      await click("close");
+    } else if (status.includes("Reflexion")) {
+      await shot("judgment");
+      await click("helpEthics");
+      await click("rule");
+      assert.match(await p.locator("#why").innerText(), /Versuche/);
+      await click("consequence");
+      await click("continueEthics");
+      await click("rule");
+      await click("continueEthics");
+      await p.locator("dialog [data-a=sheet]").click();
+      await read("dialog");
+      await click("close");
     }
     await click("skip");
-    await p.waitForTimeout(400);
+    await p.waitForTimeout(420);
   }
+  assert.equal(day, 5);
+  assert.match(await p.locator("#status").innerText(), /Abschluss/);
   assert.deepEqual(errors, []);
+  console.log("PASS whole week");
 } finally {
-  await b.close();
+  await browser.close();
 }

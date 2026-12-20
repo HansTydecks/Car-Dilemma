@@ -216,7 +216,7 @@ export function taxi(g: Parent) {
   bake(b);
   return b;
 }
-function chair(g: Parent, x: number, z: number, c: string, angle = 0) {
+export function chair(g: Parent, x: number, z: number, c: string, angle = 0) {
   const a = group(g, x, 0, z);
   a.rotation.y = angle;
   for (let i = 0; i < 3; i++)
@@ -225,6 +225,8 @@ function chair(g: Parent, x: number, z: number, c: string, angle = 0) {
   box(a, 0, 0.76, 0, 1.03, 0.22, 0.89, c, 0.09);
   box(a, 0, 1.23, 0.42, 0.99, 0.93, 0.19, c, 0.095).rotation.x = 0.12;
   box(a, 0, 1.17, 0.54, 0.14, 0.8, 0.08, steel);
+  bake(a);
+  return a;
 }
 function desk(g: Parent, i: number) {
   const [x, z] = desks[i],
@@ -251,11 +253,12 @@ function desk(g: Parent, i: number) {
         0.12,
         0.16 + ((j + k + 2) % 4) * 0.105,
         0.012,
-        j === 3 ? "#ffbb48" : "#58d4d7",
+        j === 3
+          ? "#ffbb48"
+          : ["#ccaaff", "#58d4d7", "#ffd08c", "#8ceabc", "#fc9aa6"][i],
       );
     box(seat, 0, 1.45, 0.78, 0.85, 0.063, 0.32, ink, 0.03);
     box(seat, 0.57, 1.45, 0.78, 0.16, 0.08, 0.23, steel, 0.04);
-    chair(a, k * 1.55, 1, color, k * 0.16);
   }
 }
 function shell(g: Parent, meeting = false) {
@@ -484,16 +487,34 @@ export function person(g: Parent, i: number, look: number, color: string) {
   if (style === 4 || style === 5)
     for (const d of [-1, 1])
       box(head, d * 0.46, 0, -0.12, 0.25, 1.18, 0.68, hairColor, 0.12);
+  bake(head);
   bake(body);
   root.scale.setScalar(0.96 + (i % 4) * 0.042);
   return {
     root,
-    pose(step: number, walk: number) {
-      body.position.y = walk * Math.abs(Math.sin(step)) * 0.07;
+    pose(
+      step: number,
+      walk: number,
+      sit = 0,
+      clock = 0,
+      talk = false,
+      work = false,
+    ) {
+      body.position.y = walk * Math.abs(Math.sin(step)) * 0.07 + 0.15 * sit;
+      head.rotation.y = 0.17 * Math.sin(clock * 1.6);
+      head.rotation.x = talk ? 0.12 * Math.sin(clock * 5) : work ? 0.11 : 0;
+      body.rotation.x = work ? 0.055 * Math.cos(clock * 1.2) : 0;
       limbs.forEach(
         (limb, j) =>
           (limb.rotation.x =
-            Math.sin(step) * walk * (j === 0 || j === 3 ? 1 : -1) * 0.63),
+            Math.sin(step) * walk * (j === 0 || j === 3 ? 1 : -1) * 0.63 -
+            (j % 2 === 0
+              ? sit * 1.35
+              : talk && j === 1
+                ? 1.55 + 0.33 * Math.sin(clock * 6)
+                : work
+                  ? sit * (1.37 + 0.13 * Math.sin(clock * 11 + j))
+                  : sit * 0.47)),
       );
     },
   };
@@ -508,9 +529,32 @@ export function road(root: Parent) {
     box(g, 18, 0.03, 5.25 + i * 0.95, 2.4, 0.05, 0.43, white);
   for (let i = 0; i < 3; i++) {
     const u = person(g, i, i, colors[i]);
-    u.root.position.set(18 + (i % 2), 0.06, 8 + i * 1.7);
+    u.root.name = "walker" + i;
+    u.root.position.set(18, 0.06, 8.8 + i * 1.7);
     u.root.rotation.y = -1.38;
   }
   bake(g);
+  const ballProp = group(g, 18, 0.48, 10.6);
+  ballProp.name = "ball";
+  ball(ballProp, 0, 0, 0, 0.43, 0.43, 0.43, "#ef6c25");
+  cyl(ballProp, 0, 0, 0, 0.44, 0.12, white);
+  const bag = group(g, 18, 0.3, 10.6);
+  bag.name = "bag";
+  box(bag, 0, 0, 0, 0.74, 0.58, 0.52, white, 0.12);
+  mesh(bag, new T.TorusGeometry(0.23, 0.05, 6, 16), white, 0, 0.34, 0);
   return g;
+}
+
+export function upgrade(root: Parent) {
+  const rig = group(root, 12, 0.39, 14),
+    lights = group(rig),
+    scanner = group(rig),
+    stripe = group(rig);
+  for (const side of [-1, 1]) {
+    box(lights, 2.902, 1.05, side * 0.77, 0.04, 0.16, 0.5, "#61ffdc");
+    box(stripe, 0, 1.04, side * 1.26, 2.38, 0.083, 0.045, "#31d3d0");
+  }
+  cyl(scanner, 0.68, 2.805, 0, 0.26, 0.12, "#172e46");
+  cyl(scanner, 0.68, 2.9, 0, 0.18, 0.07, "#62eada");
+  return { rig, lights, scanner, stripe };
 }

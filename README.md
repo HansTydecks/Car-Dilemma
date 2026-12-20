@@ -22,7 +22,7 @@ docker run --name dilemma-taxi -p 3000:3000 -v dilemma-daten:/data dilemma-taxi
 
 Bei einer Einrichtung mit eigener Zertifizierungsstelle kann das vertrauenswürdige CA-Bündel beim Build über `--secret id=ca,src=/pfad/zur/ca.pem` mitgegeben werden.
 
-Für einen Test am eigenen Gerät http://localhost:3000 öffnen und „Alleine ausprobieren“ wählen. Die Demo läuft in Echtzeit. Mit „Weiter“ lässt sich die laufende Phase überspringen. Das geht nur in der Demo. Bots liefern Standardwerte und stimmen nach festen Regeln. Sie simulieren keine mündliche Diskussion.
+Für einen Test am eigenen Gerät http://localhost:3000 öffnen und „Alleine ausprobieren“ wählen. Die Demo läuft in Echtzeit. Mit „Weiter“ lässt sich die laufende Phase überspringen. Das geht nur in der Demo. Ein virtueller Kollege unterstützt den eigenen Vorschlag, die anderen nutzen Standardwerte und stimmen nach festen Regeln. Sie simulieren keine mündliche Diskussion.
 
 Für die Klasse eine für alle erreichbare Adresse verwenden, etwa die LAN-Adresse des Rechners mit dem laufenden Server. Die Lehrkraft öffnet dieselbe Adresse wie die Klasse, damit die QR-Codes auf den richtigen Rechner verweisen. Im Schulnetz vorher von einem Schülergerät aus testen. Bei HTTP ohne Zwischenablage-Zugriff den QR-Code oder die Adresse und den Raumcode nutzen. Der persönliche Cloud-Vorschaulink ist nur zum eigenen Ausprobieren geeignet.
 
@@ -34,9 +34,9 @@ Die 3D-Räume nutzen Three.js mit WebGL 2. Ohne WebGL 2 zeichnet eine einfachere
 
 - Aktuellen Browser mit JavaScript und WebAssembly verwenden. Beim ersten Python-Test lädt jedes Gerät ungefähr 14 MB vom Spielserver. Browser vorab mit der Demo testen.
 - 2 bis 15 Geräte, Beamer und ein Blatt pro Person vorbereiten. Keine Klarnamen eingeben.
-- „Für Lehrkräfte“ wählen, Raum erstellen und Code zeigen. Ab zwei verbundenen Lernenden kann die Lehrkraft starten. Für den Beitritt drei Minuten einplanen. Die Lobby wartet bei Bedarf länger. Die Spieluhr läuft ab Start je nach Gruppengröße bis zu 27 Minuten. Die Lehrkraft kann die Uhr anhalten, fortsetzen und Phasen vorzeitig beenden. Bei angehaltener Uhr können die Lernenden weiterarbeiten. Während der Diskussion kann die Lehrkraft das Wort vergeben oder zur automatischen Moderation zurückkehren. Die letzte Ansicht bleibt lesbar.
+- „Für Lehrkräfte“ wählen, Raum erstellen und Code zeigen. Ab zwei verbundenen Lernenden kann die Lehrkraft starten. Für den Beitritt zwei Minuten einplanen. Die Lobby wartet bei Bedarf länger. Die Spieluhr läuft ab Start je nach Gruppengröße bis zu 28 Minuten. Die Lehrkraft kann die Uhr anhalten, fortsetzen und Phasen vorzeitig beenden. Bei angehaltener Uhr können die Lernenden weiterarbeiten. Während der Diskussion kann die Lehrkraft das Wort vergeben oder zur automatischen Moderation zurückkehren. Die letzte Ansicht bleibt lesbar.
 - Wiederverbinden funktioniert im selben Tab auch nach Neuladen. Tab während der Partie geöffnet lassen. Ein verlorener Tab kann seinen belegten Platz nicht über den Raumcode zurückholen. Bei Netzproblemen läuft die Zeit weiter. Fehlende Stimmen zählen als Enthaltung.
-- SQLite hält Spielstände, Sitzungsschlüssel und Voten maximal 24 Stunden ab Raumerstellung vor. Der laufende Server löscht sie automatisch, bei Ausfall nach dem Neustart. Die Klasse sieht nur aggregierte Ergebnisse. Einträge im Arbeitsblatt bleiben im jeweiligen Tab. Vor Verlassen drucken oder als PDF sichern.
+- SQLite hält Spielstände, Sitzungsschlüssel und Voten maximal 24 Stunden ab Raumerstellung vor. Der laufende Server löscht sie automatisch, bei Ausfall nach dem Neustart. Im Team sind einzelne Vorschläge sichtbar. Abstimmungen werden zusammengefasst. Einträge im Arbeitsblatt bleiben im jeweiligen Tab. Vor Verlassen drucken oder als PDF sichern.
 
 ## Ablauf und Lernziel
 
@@ -44,14 +44,17 @@ Die Lernenden beurteilen denselben Konflikt aus zwei Perspektiven und begründen
 
 | Zeit | Phase | Gesprächsimpuls |
 |---|---|---|
-| 0–3 | Beitritt | Wer sitzt später im Taxi, wer bleibt draußen? |
-| 3–5:30 | Montag | Was passiert, wenn hinter dem Ball ein Kind läuft? |
-| 5:30–11 | Dienstag | Was zählt außer der erwarteten Zahl Verletzter noch zum Wohl aller? |
-| 11–16:30 | Mittwoch | Können alle wollen, dass zahlende Gäste bevorzugt werden? |
-| 16:30–19 | Donnerstag | Wessen Risiko erhöht sich, wenn ein Messfehler verschwiegen wird? |
-| 19–24:30 | Freitag | Darf eine Firma andere für die eigenen Arbeitsplätze gefährden? |
-| 24:30–26 | Epilog | Welche eurer Entscheidungen erklärt den Vorfall? |
+| 0–2 | Beitritt | Wer sitzt später im Taxi, wer bleibt draußen? |
+| 2–4 | Dienstausweis | Welches Ziel verfolgst du? Wenn alle bereit sind, startet Montag früher. |
+| 4–7 | Montag | Was passiert, wenn hinter dem Ball ein Kind läuft? |
+| 7–12 | Dienstag | Was zählt außer der erwarteten Zahl Verletzter noch zum Wohl aller? |
+| 12–17 | Mittwoch | Können alle wollen, dass zahlende Gäste bevorzugt werden? |
+| 17–20 | Donnerstag | Wessen Risiko erhöht sich, wenn ein Messfehler verschwiegen wird? |
+| 20–24 | Freitag | Darf eine Firma andere für die eigenen Arbeitsplätze gefährden? |
+| 24–26 | Epilog | Welche eurer Entscheidungen erklärt den Vorfall? |
 | 26–30 | Reflexion | Wo führen verschiedene Begründungen zum gleichen Urteil? |
+
+Pro Kapitel den Auftrag lesen, einen Wert im Python-Beispiel ändern, testen und einen Vorschlag abgeben. Ein Klick auf einen anderen Tisch zeigt den dortigen Auftrag. Die Experimente am Dienstag und Mittwoch dienen der Vorbereitung auf das Gespräch. Die gemeinsame Regel entsteht durch die Abstimmung. Am Donnerstag entscheidet der Dienstagskreis nach 30 Sekunden Krisengespräch und 20 Sekunden Abstimmung. 10 Sekunden lang bleibt der Beschluss stehen.
 
 Dienstag, Mittwoch und Freitag wechselt der Innenkreis. Zu zweit entscheiden beide, bei 3 bis 15 Lernenden entscheiden je nach Gruppengröße zwei bis fünf. Jede Person kommt mindestens einmal in den Innenkreis. Unbesetzte Abteilungen behalten ihre Standardwerte. Die Zahl der Tests wird auf die tatsächliche Gruppengröße umgerechnet. 20 Sekunden sammeln, je 15 Sekunden Position beziehen, 60 Sekunden diskutieren, 15 Sekunden verdeckt abstimmen, 10 Sekunden Ergebnis ansehen. Im Außenkreis Einwände senden und den Gastplatz für 20 Sekunden beantragen. Der Gast stimmt nicht mit ab. Bei Gleichstand bleibt die bisherige Regel bestehen oder die Freigabe entfällt.
 

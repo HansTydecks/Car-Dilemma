@@ -1056,3 +1056,142 @@ aside .text {
 .nameplate.speaking {
   background: white;
 }
+.board {
+  position: relative;
+}
+#metrics .metric {
+  display: grid;
+  gap: 0;
+  line-height: 1.45;
+  background: white;
+  color: #48616b;
+  border: 1px solid #dfe7e7;
+  padding: 6px 16px;
+  font-size: 12px;
+  border-radius: 12px;
+}
+#metrics .metric:hover {
+  border-color: #148074;
+}
+#metrics .metric b {
+  font-size: 16px;
+  color: #14323c;
+}
+#experiment h2 {
+  margin-bottom: 5px;
+}
+.snippet {
+  padding: 14px 10px;
+  background: #1a3341;
+  color: #e4fffa;
+  border-radius: 12px;
+  line-height: 1.85;
+  overflow: auto;
+}
+.snippet code {
+  font: 13px/1.9 monospace;
+  white-space: pre;
+}
+.snippet input {
+  display: inline-block;
+  width: 68px;
+  padding: 3px;
+  border: 0;
+  background: #ffdc76;
+  color: #163849;
+  font: bold 15px monospace;
+  border-radius: 4px;
+}
+#experiment label {
+  display: block;
+  font-size: 14px;
+  margin-top: 12px;
+}
+#experiment input[type="checkbox"] {
+  width: auto;
+  margin-right: 10px;
+}
+#experiment input[type="range"] {
+  width: 100%;
+  margin-bottom: 0;
+}
+#experiment select {
+  display: block;
+  font: inherit;
+  width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+}
+.ends,
+.report > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  gap: 8px;
+}
+.ends {
+  color: #5d7379;
+}
+.report > div {
+  padding: 7px 0;
+  border-bottom: 1px solid #dfe7e7;
+}
+.report b {
+  text-align: right;
+}
+.safe {
+  color: #127260;
+}
+.warning {
+  color: #b53b22;
+}
+.cases div,
+summary {
+  cursor: pointer;
+}
+.cases div:hover {
+  background: #ffefb6;
+}
+button.attempt {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 10px;
+  font-size: 13px;
+  margin: 6px 0;
+  border: 1px solid #dfe7e7;
+}
+#drive {
+  pointer-events: none;
+  position: absolute;
+  bottom: 13%;
+  width: min(94%, 440px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  border-radius: 15px;
+  box-shadow: 0 6px 25px #173a4536;
+  padding: 14px;
+  z-index: 5;
+  font-size: 14px;
+}
+@media (max-width: 1100px) {
+  #metrics .metric {
+    padding: 5px 9px;
+  }
+  #tools button {
+    padding: 7px;
+  }
+  #metrics {
+    gap: 4px;
+  }
+}
+@media (max-width: 600px) {
+  #metrics .metric {
+    padding: 2px 5px;
+    font-size: 10px;
+  }
+  #metrics .metric b {
+    font-size: 12px;
+  }
+}

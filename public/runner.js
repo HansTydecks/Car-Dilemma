@@ -39,10 +39,15 @@ def evaluate(d):
     return json.dumps(results)
 evaluate(json.loads(payload))
 `);
-    postMessage(JSON.parse(result));
+    postMessage(
+      data.request
+        ? { request: data.request, results: JSON.parse(result) }
+        : JSON.parse(result),
+    );
   } catch (e) {
     let s = String(e);
     postMessage({
+      request: data.request,
       error:
         s.includes("SyntaxError") || s.includes("IndentationError")
           ? "Syntax prüfen. Achtet auf Doppelpunkt und Einrückung. " +

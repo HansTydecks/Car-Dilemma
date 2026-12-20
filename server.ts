@@ -13,6 +13,7 @@ import {
   phase,
   lines,
   objections,
+  responses,
   type State,
 } from "./shared.ts";
 import { advance, act } from "./engine.ts";
@@ -37,7 +38,9 @@ const app = express(),
 app.disable("x-powered-by");
 app.get("/healthz", (_, res) => {
   db.prepare("SELECT code FROM rooms LIMIT 1").get();
-  res.set("Cache-Control", "no-store").json({ ok: true, release: "three-2" });
+  res
+    .set("Cache-Control", "no-store")
+    .json({ ok: true, release: "chapters-1" });
 });
 app.use(express.static("dist"));
 const db = new DatabaseSync(process.env.DB_FILE || "taxi.sqlite");
@@ -55,6 +58,7 @@ for (const row of db.prepare("select data from rooms").all()) {
       [p.x, p.y] = approach(Math.max(p.seat, 0) % 5);
     }
   });
+  if (!r.s.results) continue;
   if (r.s.speed > 1) r.s.speed = 1;
   rooms.set(r.s.code, r);
 }
@@ -119,6 +123,7 @@ io.on("connection", (socket) => {
     lastMove = 0,
     lastSay = 0,
     lastNote = 0,
+    lastSignal = 0,
     lastTry = 0;
   socket.on("enter", (data, cb) => {
     if (!data || typeof cb !== "function" || key) return;
@@ -242,6 +247,16 @@ io.on("connection", (socket) => {
       kind === "moderate"
     ) {
       const [, op, who] = v;
+      if (
+        op === "highlight" &&
+        t === "Diskussion" &&
+        Number.isInteger(who) &&
+        s.notes[who]
+      ) {
+        s.focusNote = who;
+        s.floorId = s.authors[who];
+        ok = true;
+      }
       if (op === "pause" && !s.pausedAt) {
         s.pausedAt = now;
         ok = true;
@@ -262,7 +277,50 @@ io.on("connection", (socket) => {
         Number.isInteger(who) &&
         (who === -1 || s.players[who]?.online)
       ) {
+        s.focusNote = -1;
         s.floorId = who;
+        ok = true;
+      }
+    } else if (
+      kind === "ready" &&
+      p &&
+      t === "Einführung" &&
+      !s.ready.includes(id)
+    ) {
+      s.ready.push(id);
+      ok = true;
+      if (
+        !s.pausedAt &&
+        s.players.every((u, i) => u.bot || s.ready.includes(i))
+      ) {
+        s.end = now;
+        advance(s);
+      }
+    } else if (
+      kind === "signal" &&
+      p &&
+      t === "Arbeit" &&
+      Array.isArray(v) &&
+      now - lastSignal > 500
+    ) {
+      const [to, type] = v;
+      if (
+        Number.isInteger(to) &&
+        to >= 0 &&
+        to < 5 &&
+        Number.isInteger(type) &&
+        responses[type] &&
+        (![0, 4].includes(type) || s.submissions[p.seat] !== undefined)
+      ) {
+        lastSignal = now;
+        s.messages.push({
+          from: id,
+          to,
+          kind: type,
+          value: s.submissions[p.seat] ?? s.params[p.seat % 5],
+        });
+        if (s.messages.length > 15) s.messages.shift();
+        io.to(s.code).emit("bubble", id, responses[type]);
         ok = true;
       }
     } else if (
@@ -327,6 +385,7 @@ io.on("connection", (socket) => {
       objections[v]
     ) {
       lastNote = now;
+      s.authors.push(id);
       s.notes.push(p.name + " · " + objections[v]);
       ok = true;
     } else ok = act(s, id, kind, v);

@@ -1,3 +1,4 @@
+import { software } from "./software";
 import * as T from "three";
 import { group, person, boardroom, laboratory, road, taxi } from "./models";
 import {
@@ -51,18 +52,15 @@ export function office(
     camera = new T.OrthographicCamera(-18, 18, 12, -12, 0.1, 140);
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
-  if (!context) {
-    parent.innerHTML =
-      '<p class="reason">Für die 3D-Ansicht wird WebGL 2 benötigt. Du kannst alle Aufgaben und Abstimmungen im Seitenbereich bearbeiten.</p>';
-    return { zoom() {}, go() {}, bubble() {}, destroy() {} };
+  const renderer = context
+    ? new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
+    : software(canvas);
+  if (renderer instanceof T.WebGLRenderer) {
+    renderer.setPixelRatio(Math.min(1.7, devicePixelRatio));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFShadowMap;
   }
-  const renderer = new T.WebGLRenderer({
-    canvas,
-    context,
-    alpha: true,
-    antialias: true,
-  });
-  renderer.setPixelRatio(Math.min(1.7, devicePixelRatio));
+  canvas.dataset.renderer = context ? "webgl2" : "software";
   parent.append(canvas);
   const sun = new T.DirectionalLight("#fff1d2", 2.05);
   sun.position.set(-4, 28, 21);
@@ -79,8 +77,7 @@ export function office(
   });
   sun.shadow.normalBias = 0.035;
   sun.shadow.bias = -0.00022;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFShadowMap;
+
   scene.add(sun, sun.target, new T.HemisphereLight("#eefaff", "#efddd3", 1.94));
   const fill = new T.DirectionalLight("#ddefff", 0.8);
   fill.position.set(20, 15, 12);
@@ -89,6 +86,7 @@ export function office(
     forum = boardroom(scene),
     street = road(scene),
     car = taxi(street);
+  lab.userData.room = forum.userData.room = true;
   const ring = new T.Mesh(
     new T.RingGeometry(0.69, 0.85, 44),
     new T.MeshBasicMaterial({ color: "#ffbc00", side: T.DoubleSide }),
@@ -99,6 +97,7 @@ export function office(
     bubbles = new Map<number, [string, number]>();
   function actor(i: number, look: number, color: string) {
     const model = person(scene, i, look, color);
+    model.root.userData.actor = true;
     const tag = document.createElement("span");
     tag.className = "nameplate";
     parent.append(tag);

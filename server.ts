@@ -37,7 +37,7 @@ const app = express(),
 app.disable("x-powered-by");
 app.get("/healthz", (_, res) => {
   db.prepare("SELECT code FROM rooms LIMIT 1").get();
-  res.set("Cache-Control", "no-store").json({ ok: true, release: "three-1" });
+  res.set("Cache-Control", "no-store").json({ ok: true, release: "three-2" });
 });
 app.use(express.static("dist"));
 const db = new DatabaseSync(process.env.DB_FILE || "taxi.sqlite");

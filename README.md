@@ -28,7 +28,7 @@ Für die Klasse eine für alle erreichbare Adresse verwenden, etwa die LAN-Adres
 
 Der Server lauscht auf allen Schnittstellen, standardmäßig an Port 3000. PORT und DB_FILE können überschrieben werden. Nur eine Serverinstanz betreiben. In einem geschützten Schulnetz bereitstellen. Für externe Zugriffe sind HTTPS, Zugangsbeschränkung und ein Reverse Proxy mit WebSocket-Unterstützung auf /socket.io/ erforderlich. Der Raumcode dient dem Beitritt. Bei gesetztem TEACHER_KEY ist das Erstellen einer Klasse kennwortgeschützt. Statisches Hosting allein unterstützt die gemeinsame Partie nicht.
 
-Die 3D-Räume brauchen WebGL 2. Ohne Grafikbeschleunigung sind die Aufgaben im Seitenbereich verfügbar. Pfeiltasten und WASD bewegen die Figur relativ zum Bildschirm. Ein Klick auf eine freie Stelle wählt den Laufweg.
+Die 3D-Räume nutzen Three.js mit WebGL 2. Ohne WebGL 2 zeichnet eine einfachere Softwaredarstellung dieselben Modelle. Pfeiltasten und WASD bewegen die Figur relativ zum Bildschirm. Ein Klick auf eine freie Stelle wählt den Laufweg.
 
 ## Unterricht vorbereiten
 

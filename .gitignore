@@ -1,0 +1,8 @@
+node_modules/
+dist/
+public/python/
+generated_images/
+*.sqlite*
+
+.env
+.env.*

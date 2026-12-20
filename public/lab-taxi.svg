@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 210">
+<defs>
+<linearGradient id="body" x2="0.2" y2="1"><stop stop-color="#fff092"/><stop offset=".54" stop-color="#ffbf19"/><stop offset="1" stop-color="#d47a09"/></linearGradient>
+<linearGradient id="glass" x2="1" y2="1"><stop stop-color="#8fbbbe"/><stop offset=".6" stop-color="#325661"/><stop offset="1" stop-color="#192f38"/></linearGradient>
+<g id="tyre"><ellipse rx="19" ry="25" fill="#19282f"/><ellipse rx="12" ry="17" fill="#acbdc0"/><ellipse rx="8" ry="12" fill="#4a616c"/><ellipse rx="4" ry="6" fill="#edf0dc"/></g>
+</defs>
+<path d="M6 105l91-46 197 98-92 45z" fill="#13252f" opacity=".48"/>
+<g stroke="#583914" stroke-width="2.5" stroke-linejoin="round">
+<path fill="url(#body)" d="M16 65l26-13 25-32q6-7 16-9l43-8q9-2 21 3l49 23 43 48 36 21q9 5 9 21v19q0 11-11 17l-62 31-20-4L21 99q-9-5-7-16Z"/>
+<path fill="#ffd34e" d="M16 65 88 30l114 55 38-9 37 23-76 39z"/>
+<path fill="#e69a0e" d="M201 138l80-37q9 33-5 47l-70 35Z"/>
+<path fill="#ffdb59" d="M44 76 66 23l70 31 43 50-8 32Z"/>
+<path fill="url(#glass)" d="M54 73 71 30l29 13-7 49zm46 22 8-49 25 12 37 68Z"/>
+<path fill="url(#glass)" d="M141 52l56-20 41 45-59 31Z"/>
+<path fill="#ffe17a" d="M67 21 120 4q12-4 23 1l54 25-60 24Z"/>
+</g>
+<path fill="#fff" opacity=".21" d="M157 49l18-6 42 42-19 10zM78 35l12 5-27 36-8-4z"/>
+<path d="M20 88l184 89 76-37" fill="none" stroke="#1b303a" stroke-width="8" stroke-linejoin="round"/>
+<path d="M78 94l70 35m-65-25 64 32" stroke="#263b40" stroke-dasharray="7 7" stroke-width="6"/>
+<g transform="skewY(26)"><use href="#tyre" x="48" y="82"/><use href="#tyre" x="164" y="81"/></g>
+<path d="M211 145l22-10m29-14 16-8" stroke="#fff9cd" stroke-width="9"/>
+<path d="M237 145l22-11" stroke="#243842" stroke-width="10"/>
+<path fill="#f3f5dc" stroke="#223743" stroke-width="2" d="M110 19V2l42 19v18Z"/>
+<text transform="matrix(1 .46 0 1 113 16)" font-family="sans-serif" font-weight="bold" font-size="14" fill="#172f38">TAXI</text>
+</svg>

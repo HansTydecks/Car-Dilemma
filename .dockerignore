@@ -1,0 +1,8 @@
+*
+!*.ts
+!*.js
+!*.html
+!*.css
+!package*.json
+!public/
+public/python/

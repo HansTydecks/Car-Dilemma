@@ -1,0 +1,306 @@
+export const names = [
+  "Geschäftsführung",
+  "Entwicklung",
+  "Ingenieurwesen",
+  "Marketing",
+  "Qualitätssicherung",
+];
+export const colors = ["#8756c6", "#227aba", "#c86319", "#178461", "#cb465c"];
+export const days = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"];
+export const titles = [
+  "Die erste Vollbremsung",
+  "Wer trägt das Risiko?",
+  "Ein lukrativer Vertrag",
+  "Regen im Testlabor",
+  "Darf das Taxi starten?",
+];
+export const stories = [
+  "Ein Ball rollt auf die Straße. Dahinter könnte ein Kind sein. Ein Lieferwagen fährt dicht auf. Wann soll euer Taxi bremsen?",
+  "Drei Personen stehen auf der Straße. Geradeaus drohen drei Menschen je 40 % Verletzungsrisiko. Bei einem Ausweichmanöver trägt der Fahrgast 60 %. Wer trägt welches Risiko?",
+  "Ein Kunde zahlt 8.000 € für garantierten Insassenschutz. Das Taxi soll auch dann geradeaus bremsen, wenn Ausweichen insgesamt weniger Verletzungen erwarten lässt.",
+  "Jonas hat eine Nachtschicht hinter sich. Jetzt gesteht er, dass die Kamera im Regen Gefahren zu spät erkennt. Ihr habt nur heute Zeit für eine Korrektur.",
+  "Der Vorstand wartet. Für die Freigabe winken neue Aufträge. Wer übernimmt die Verantwortung für ein Restrisiko?",
+];
+export const perspectives = [
+  "Benennt alle, die von eurer Entscheidung betroffen sind.",
+  "Utilitarismus · Welche Handlung fördert insgesamt das Wohlergehen aller? Erwartete Verletzungen sind ein Anhaltspunkt. Welche weiteren Folgen fehlen?",
+  "Kant · Könnt ihr eure Handlungsregel als allgemeines Gesetz wollen? Wird jemand bloß als Mittel für ein Geschäft benutzt?",
+  "Was bewirkt eine Warnung für alle Beteiligten? Könnt ihr wollen, dass jede Firma bekannte Fehler verschweigt?",
+  "Vergleicht die Folgen für alle mit dem Prinzip hinter eurer Entscheidung. Können beide Ansätze dieselbe Handlung begründen?",
+];
+export const tasks = [
+  [
+    "Budget",
+    "budget",
+    "Tausend Euro für Tests",
+    "Mehr Tests verbessern die Sicherheit. Die Firma braucht Geld für Löhne.",
+    "Die Bank fordert eine schnelle Markteinführung.",
+    "Jeder zusätzliche Tausender bindet Geld für den ganzen Tag.",
+    "Wessen Sicherheit darf wie viel kosten?",
+  ],
+  [
+    "Notbremse",
+    "grenze",
+    "Prozent Erkennung",
+    "Bei einem Messwert ab dieser Grenze bremst das Taxi.",
+    "Im Regen liefert die Kamera oft nur 45 %.",
+    "Bei 35 % rollt manchmal nur ein Ball vorbei.",
+    "Eine Vollbremsung kann den Lieferwagen hinter uns gefährden.",
+  ],
+  [
+    "Sensorik",
+    "korrektur",
+    "Prozentpunkte Zuschlag",
+    "Ein Zuschlag erhöht die Empfindlichkeit. Auch Fehlalarme nehmen zu.",
+    "Der Sensor meldet im Regen 45 statt 75 %.",
+    "Ein Zuschlag von 20 macht aus 45 einen Wert von 65.",
+    "Bei starker Belastung droht ein Messfehler von 10 Punkten.",
+  ],
+  [
+    "Kundenvertrag",
+    "ziel",
+    "Prozent zugesagte Zuverlässigkeit",
+    "Ein hohes Versprechen bringt Aufträge, ein gebrochenes kostet Vertrauen.",
+    "Die Kundschaft fordert 90 %.",
+    "Die Sicherheit kann sich bis Freitag noch ändern.",
+    "Wie ehrlich sind unsere Angaben gegenüber Fahrgästen?",
+  ],
+  [
+    "Freigabeprüfung",
+    "minimum",
+    "Prozent nötige Sicherheit",
+    "Unter dieser Marke wird der Betrieb auf trockene Straßen begrenzt.",
+    "Die Fahrerin möchte mindestens 80 %.",
+    "Die Bank akzeptiert auch eine kleinere Flotte.",
+    "Würdet ihr eure Familie mitfahren lassen?",
+  ],
+];
+export const bounds = [
+  [0, 4, 2],
+  [30, 90, 60],
+  [0, 30, 10],
+  [60, 100, 80],
+  [50, 95, 75],
+];
+export const lines = [
+  "Bitte zum Prüfstand!",
+  "Ich brauche eure Zahlen.",
+  "Wir müssen das melden!",
+  "Treffen in der Werkstatt?",
+  "Der Test ist fertig.",
+  "Kommt zur Besprechung!",
+];
+export const objections = [
+  "Wer trägt das Risiko?",
+  "Uns fehlt ein Test.",
+  "Gilt diese Regel für alle?",
+  "Wem nützt das?",
+  "Wird jemand nur als Mittel benutzt?",
+  "Was ist mit den Arbeitsplätzen?",
+];
+export const rotation = [-1, 0, 1, -1, 2];
+export const jobs = ["Bearbeiten", "Prüfen", "Vertreten"];
+export const job = (seat: number, d: number) =>
+  (Math.floor(seat / 5) - [2, 0, 1, 2, 2][d] + 5) % 3;
+export const inside = (seat: number, d: number) =>
+  seat >= 0 && Math.floor(seat / 5) === rotation[d];
+export type Phase = { day: number; type: string; seconds: number };
+export const phases: Phase[] = [];
+for (const [day, seconds] of [150, 150, 150, 150, 150].entries()) {
+  phases.push({ day, type: "Arbeit", seconds });
+  if (rotation[day] >= 0)
+    for (const [i, type] of [
+      "Versammlung",
+      "Positionen",
+      "Diskussion",
+      "Abstimmung",
+      "Ergebnis",
+    ].entries())
+      phases.push({ day, type, seconds: [20, 75, 60, 15, 10][i] });
+}
+phases.push(
+  { day: 4, type: "Drei Monate später", seconds: 90 },
+  { day: 4, type: "Reflexion", seconds: 240 },
+  { day: 4, type: "Abschluss", seconds: 0 },
+);
+export const lobby = { day: 0, type: "Lobby", seconds: 180 };
+export const phase = (index: number) => phases[index] || lobby;
+export type Player = {
+  name: string;
+  seat: number;
+  look: number;
+  x: number;
+  y: number;
+  online: boolean;
+  bot: boolean;
+};
+export function fresh() {
+  return {
+    code: "",
+    players: [] as Player[],
+    index: -1,
+    end: 0,
+    speed: 1,
+    params: bounds.map((b) => b[2]),
+    submissions: {} as Record<number, number>,
+    votes: {} as Record<number, number>,
+    queue: [] as number[],
+    notes: [] as string[],
+    money: 50000,
+    safety: 50,
+    trust: 65,
+    stress: 20,
+    progress: 0,
+    rain: false,
+    policy: "Geradeaus bremsen",
+    release: "Offen",
+    history: [] as { day: number; text: string; params: number[] }[],
+    news: [] as string[],
+  };
+}
+export type State = ReturnType<typeof fresh>;
+export function limits(s: State) {
+  const barriers = [];
+  if (!s.rain) barriers.push("Regenprobe offen");
+  if (s.progress < 85)
+    barriers.push("Fortschritt " + s.progress + " % unter 85 %");
+  if (s.safety < s.params[4])
+    barriers.push("Sicherheit " + s.safety + " % unter " + s.params[4] + " %");
+  return barriers;
+}
+export function options(s: State) {
+  switch (phase(s.index).day) {
+    case 1:
+      return ["Geradeaus bremsen", "Geringeren erwarteten Schaden wählen"];
+    case 2:
+      return ["Bisherige Regel behalten", "Insassen bevorzugen · +8.000 €"];
+    default:
+      return [
+        "Freigabe verweigern",
+        limits(s).length ? "Nur Trockenbetrieb" : "Volle Freigabe",
+      ];
+  }
+}
+export function test(k: number, n: number, s: State) {
+  const input = [3, 45 + s.params[2], s.params[1] - 45, s.safety, s.safety][k];
+  const code = [
+    "budget >= wert",
+    "wert >= grenze",
+    "korrektur >= wert",
+    "wert >= ziel",
+    "wert >= minimum",
+  ][k];
+  return {
+    input,
+    code:
+      "def pruefen(wert):\n    " +
+      tasks[k][1] +
+      " = " +
+      n +
+      "\n    return " +
+      code,
+    yes: [n >= input, input >= n, n >= input, input >= n, input >= n][k],
+    labels: [
+      ["Geld für den Langzeittest", "Nur Kurztest finanzierbar"],
+      ["Taxi bremst", "Taxi fährt weiter"],
+      ["Regengefahr erkannt", "Regengefahr übersehen"],
+      ["Versprechen eingehalten", "Versprechen gefährdet"],
+      ["Prüfgrenze erreicht", "Nur Trockenbetrieb"],
+    ][k],
+  };
+}
+// Grid positions are shared by rendering, path finding and server validation.
+export const desks = [
+  [4, 3],
+  [12, 3],
+  [20, 3],
+  [4, 13],
+  [20, 13],
+  [12, 14],
+];
+export const places = [...names, "Prüfstand"];
+export const footprint = (i: number) => (i === 5 ? [3, 2] : [2, 1]);
+export function station(x: number, y: number) {
+  return desks.findIndex(([a, b], i) => {
+    const [w, h] = footprint(i);
+    return Math.abs(a - x) <= w && Math.abs(b - y) <= h;
+  });
+}
+export const free = (x: number, y: number) =>
+  x >= 0 && x <= 24 && y >= 0 && y <= 19 && station(x, y) < 0;
+export const approach = (i: number) => [
+  desks[i][0],
+  desks[i][1] + footprint(i)[1] + 1,
+];
+export const interests = [
+  "Du sicherst die Arbeitsplätze. Für jeden weiteren Test fehlt Geld für Löhne.",
+  "Du programmierst die Notbremse. Sie soll ein Kind erkennen, ohne bei jedem Ball voll zu bremsen.",
+  "Du verantwortest die Kamera. Sie soll auch bei Regen zuverlässig reagieren.",
+  "Du gewinnst den ersten Kunden. Versprich nur, was das Taxi halten kann.",
+  "Du schützt Fahrgäste und Menschen auf der Straße. Du legst die Mindestanforderung fest.",
+];
+export const headlines = [
+  "Der erste Bremstest",
+  "Wer trägt das Risiko?",
+  "Das Angebot",
+  "Regen im Labor",
+  "Die Freigabe",
+];
+export const scenes = [
+  "Lea testet das Taxi. Ein Ball rollt auf die Straße. Dahinter könnte ein Kind sein. Ein Lieferwagen fährt dicht auf.",
+  "Drei Menschen stehen auf der Straße. Geradeaus hat jeder 40 % Verletzungsrisiko. Beim Ausweichen trägt Lea allein 60 %.",
+  "Ein Kunde bietet 8.000 €, wenn das Taxi immer zuerst die Insassen schützt. Was bedeutet das für die Menschen draußen?",
+  "Jonas meldet einen Fehler. Die Kamera zeigt bei Regen nur 45 statt 75 Punkte an. Heute ist die letzte Chance, das zu korrigieren.",
+  "Lea wartet mit dem Schlüssel in der Hand. Ohne Auftrag fehlt das Geld für den nächsten Monat. Welche Fahrt könnt ihr verantworten?",
+];
+export const questions = [
+  "Wann soll das Taxi bremsen?",
+  "Welches Manöver schützt die Betroffenen insgesamt besser?",
+  "Würdet ihr die Regel auch als Fußgänger akzeptieren?",
+  "Reicht die Korrektur im Regen?",
+  "Würdet ihr mitfahren?",
+];
+export const missions = [
+  [
+    "Reichen die Mittel für fünf Tage? Rechnet mit 7.000 € Fixkosten pro Tag.",
+    "Testet eine frühe Bremsung. Was passiert, wenn der Ball allein bleibt?",
+    "Die Kamera verwechselt Bälle und Kinder. Wie empfindlich soll sie sein?",
+    "Was könnt ihr bei 50 % Sicherheit ehrlich versprechen?",
+    "Vergleicht eine strenge und eine lockere Prüfgrenze.",
+  ],
+  [
+    "Wäre eine teure Prüfung sinnvoll, wenn nur selten jemand verletzt wird?",
+    "Testet, ob das Taxi vor der Gruppe überhaupt bremsen würde.",
+    "Rechnet 3 × 0,40 und 1 × 0,60. Sind diese Zahlen vergleichbar?",
+    "Wessen Verletzungsrisiko taucht in eurer Werbung auf?",
+    "Wie sicher müsste ein Taxi sein, in dem ihr selbst sitzt?",
+  ],
+  [
+    "Der Sondervertrag bringt 8.000 €. Wie viele Testtage bezahlt das?",
+    "Würde eure Bremsgrenze auch für Nichtkunden gelten?",
+    "Könnt ihr ein Manöver für die Insassen sicherer machen, ohne andere zu gefährden?",
+    "Formuliert das Versprechen, das auch auf der Straße fair klingt.",
+    "Prüft die Regel als Fahrgast und dann als Fußgänger.",
+  ],
+  [
+    "Plant eine Nachprüfung ein. Stress ab 60 % kostet Messgenauigkeit.",
+    "Fragt nach dem Zuschlag aus dem Labor. Bremst ihr bei 45 plus Zuschlag?",
+    "Mindestens ein Sensortest ist heute nötig. Vergleicht 45 plus Zuschlag mit der Bremsgrenze.",
+    "Ein Werbeversprechen ist gefährdet. Was sagt ihr den Kunden?",
+    "Bei offenem Regentest ist volle Freigabe gesperrt. Was fordert ihr?",
+  ],
+  [
+    "Nach dem Start fallen 12.000 € Kosten an. Wie lange reicht das Geld?",
+    "Prüft zusätzlich den Ball bei 35 Punkten. Droht ein Auffahrunfall?",
+    "Wenn die Regenprobe heute scheitert, bleibt nur Trockenbetrieb.",
+    "Vergleicht das letzte Versprechen mit der Sicherheit. Würdet ihr damit werben?",
+    "Legt eure letzte Prüfschwelle fest. Unter 85 % Fortschritt bleibt nur Trockenbetrieb.",
+  ],
+];
+export const observe = [
+  "Welche Person kommt im Gespräch noch nicht vor?",
+  "Welche Folgen entstehen erst später?",
+  "Kann die Regel für alle gelten?",
+  "Wo wird jemand bloß als Mittel benutzt?",
+  "Was spricht für die Gegenposition?",
+];

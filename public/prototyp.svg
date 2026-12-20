@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 425" fill="none">
+<defs>
+<linearGradient id="y" x2="0" y2="1"><stop stop-color="#ffe185"/><stop offset=".45" stop-color="#ffc735"/><stop offset="1" stop-color="#e99c14"/></linearGradient>
+<linearGradient id="glass" x2="0.8" y2=".5"><stop stop-color="#8bbbbc"/><stop offset="1" stop-color="#23434b"/></linearGradient>
+<g id="wheel"><circle r="61" fill="#192d34"/><circle r="44" stroke="#455961" stroke-width="2"/><circle r="34" fill="#ecf1ea"/><circle r="25" fill="#bdcac9"/><circle r="11" fill="#28444c"/><path d="M-25 0h50M0-25v50" stroke="#fff" stroke-width="3"/></g>
+<pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M0 0h11v11H0zM11 11h11v11H11z" fill="#273c41"/></pattern>
+</defs>
+<ellipse cx="378" cy="359" rx="339" ry="12" fill="#0b3439" opacity=".12"/>
+<path d="M53 293v-54q0-24 21-40l44-30 70-67q24-21 75-21h171q47 0 82 30l98 86 66 13q30 6 30 47v47q0 17-28 17H78q-25 0-25-28Z" fill="url(#y)" stroke="#213e43" stroke-width="6"/>
+<path d="M58 288h646v28H58z" fill="#223941"/>
+<path d="M140 183l67-67q13-15 58-15h156q54 0 81 27l69 62H142q-9 0-2-7Z" fill="url(#glass)" stroke="#233d45" stroke-width="9"/>
+<path d="M227 106h37l-50 79h-38zM281 106h12l-49 79h-12zM480 119l56 66h-38l-27-70z" fill="white" opacity=".24"/>
+<path d="M360 100v90M452 100l30 90" stroke="#233d45" stroke-width="14"/>
+<path d="M247 199l15 91h217l8-91M365 194v94" stroke="#ae711d" stroke-width="3"/>
+<path d="M69 212h160v21H69zM523 212h144v21H523z" fill="url(#grid)"/>
+<path d="M272 210h30m83 0h30" stroke="#24424a" stroke-width="8" stroke-linecap="round"/>
+<path d="M517 182h28q13 0 13 12t-13 12h-17q-13 0-11-24Z" fill="#ffce39" stroke="#24424a" stroke-width="5"/>
+<rect x="54" y="221" width="15" height="38" rx="5" fill="#d64a2c"/>
+<rect x="666" y="229" width="40" height="22" rx="8" fill="#ffffec"/>
+<path d="M93 310a73 73 0 0 1 146 0m278 0a73 73 0 0 1 146 0" fill="#243940"/>
+<use href="#wheel" x="166" y="303"/><use href="#wheel" x="590" y="303"/>
+<rect x="306" y="40" width="113" height="41" rx="10" stroke="#1b3842" stroke-width="6" fill="#fffdf3"/>
+<text x="362" y="70" text-anchor="middle" fill="#16333b" font-family="sans-serif" font-weight="900" font-size="29" letter-spacing="3">TAXI</text>
+<path d="M226 81v-9h40v9" fill="#223942"/><rect x="222" y="52" width="49" height="20" rx="6" fill="#1e4249"/><circle cx="261" cy="62" r="5" fill="#64d8d1"/>
+</svg>

@@ -1,0 +1,309 @@
+import express from "express";
+import { createServer } from "node:http";
+import { DatabaseSync } from "node:sqlite";
+import { randomInt, randomUUID } from "node:crypto";
+import { Server } from "socket.io";
+import {
+  approach,
+  fresh,
+  free,
+  phase,
+  lines,
+  objections,
+  type State,
+} from "./shared.ts";
+import { advance, act } from "./engine.ts";
+const teacherKey = process.env.TEACHER_KEY;
+const origin = process.env.PUBLIC_ORIGIN;
+const origins = new Set(
+  [origin, process.env.RENDER_EXTERNAL_URL].filter(Boolean),
+);
+if (origin && (!teacherKey || teacherKey.length < 16))
+  throw Error("Setze TEACHER_KEY mit mindestens 16 Zeichen.");
+const app = express(),
+  http = createServer(app),
+  io = new Server(http, {
+    maxHttpBufferSize: 4096,
+    allowRequest(req, done) {
+      done(
+        null,
+        !origin || !req.headers.origin || origins.has(req.headers.origin),
+      );
+    },
+  });
+app.disable("x-powered-by");
+app.get("/healthz", (_, res) => {
+  db.prepare("SELECT code FROM rooms LIMIT 1").get();
+  res.set("Cache-Control", "no-store").json({ ok: true });
+});
+app.use(express.static("dist"));
+const db = new DatabaseSync(process.env.DB_FILE || "taxi.sqlite");
+db.exec(
+  "PRAGMA secure_delete=ON; CREATE TABLE IF NOT EXISTS rooms(code TEXT PRIMARY KEY, data TEXT)",
+);
+type Room = { s: State; keys: string[]; created: number };
+const rooms = new Map<string, Room>(),
+  online = new Map<string, string>();
+for (const row of db.prepare("select data from rooms").all()) {
+  const r: Room = JSON.parse(String(row.data));
+  r.s.players.forEach((p) => {
+    p.online = p.bot;
+    if (!free(p.x, p.y)) {
+      [p.x, p.y] = approach(Math.max(p.seat, 0) % 5);
+    }
+  });
+  if (r.s.speed > 1) r.s.speed = 1;
+  rooms.set(r.s.code, r);
+}
+function sync(r: Room) {
+  const s = r.s;
+  db.prepare("insert or replace into rooms values(?,?)").run(
+    s.code,
+    JSON.stringify(r),
+  );
+  const { votes, ...rest } = s;
+  io.to(s.code).emit("state", {
+    ...rest,
+    now: Date.now(),
+    voted: Object.keys(votes).map(Number),
+  });
+}
+function tick(r: Room) {
+  const s = r.s;
+  let changed = false;
+  while (s.end && Date.now() >= s.end) {
+    advance(s);
+    changed = true;
+  }
+  if (changed) sync(r);
+}
+function start(r: Room) {
+  const seats = Array.from({ length: 15 }, (_, i) => i);
+  r.s.players.forEach(
+    (p) => (p.seat = seats.splice(randomInt(seats.length), 1)[0]),
+  );
+  for (const player of r.s.players) {
+    const [x, y] = approach(player.seat % 5);
+    player.x = x + 2 * (Math.floor(player.seat / 5) - 1);
+    player.y = y;
+  }
+  r.s.end = Date.now();
+  advance(r.s);
+}
+const dirty = new Set<string>();
+setInterval(() => {
+  for (const [code, r] of rooms) {
+    if (Date.now() > r.created + 86400000) {
+      dirty.delete(code);
+      rooms.delete(code);
+      db.prepare("delete from rooms where code=?").run(code);
+      io.to(code).emit("expired");
+      io.in(code).socketsLeave(code);
+      continue;
+    }
+    tick(r);
+    if (dirty.delete(code))
+      io.to(code).emit(
+        "positions",
+        r.s.players.map((p) => [p.x, p.y]),
+      );
+  }
+}, 100);
+io.on("connection", (socket) => {
+  let r: Room,
+    id = -2,
+    key = "",
+    lastMove = 0,
+    lastSay = 0,
+    lastNote = 0,
+    lastTry = 0;
+  socket.on("enter", (data, cb) => {
+    if (!data || typeof cb !== "function" || key) return;
+    if (Date.now() - lastTry < 200) return cb({ error: "Bitte kurz warten." });
+    lastTry = Date.now();
+    const { mode, code, token, name, look } = data;
+    if (mode === "create" || mode === "demo") {
+      if (mode === "create" && teacherKey && data.teacherKey !== teacherKey) {
+        if (!data.teacherKey) lastTry = 0;
+        return cb({
+          locked: true,
+          error: data.teacherKey
+            ? "Zugang falsch. Bitte erneut versuchen."
+            : "",
+        });
+      }
+      if (mode === "demo" && rooms.size >= 250)
+        return cb({ error: "Zurzeit sind alle Demoplätze belegt." });
+      if (rooms.size >= 300) return cb({ error: "Server voll." });
+      const s = fresh();
+      do {
+        s.code = String(randomInt(100000, 1000000));
+      } while (rooms.has(s.code));
+      r = { s, keys: [randomUUID()], created: Date.now() };
+      rooms.set(s.code, r);
+      id = -1;
+      if (mode === "demo") {
+        s.speed = 1;
+        s.players = [
+          "Du",
+          "Mila",
+          "Sam",
+          "Ari",
+          "Tim",
+          "Noa",
+          "Ben",
+          "Isa",
+          "Ava",
+          "Jana",
+          "Kim",
+          "Lina",
+          "Ali",
+          "Oli",
+          "Luca",
+        ].map((name, i) => ({
+          name,
+          seat: -1,
+          look: i % 6,
+          x: 2 + (i % 8) * 2,
+          y: 6 + Math.floor(i / 8),
+          online: true,
+          bot: i !== 0,
+        }));
+        id = 0;
+        r.keys.push(randomUUID());
+        start(r);
+      }
+    } else {
+      const room = rooms.get(code);
+      if (!room) return cb({ error: "Raum nicht gefunden." });
+      r = room;
+      if (mode === "resume") {
+        const index = r.keys.indexOf(token);
+        if (index < 0) return cb({ error: "Sitzung abgelaufen." });
+        id = index - 1;
+      } else {
+        const list = r.s.players;
+        if (list.length >= 15 || r.s.index >= 0)
+          return cb({ error: "Die Lobby ist voll oder bereits gestartet." });
+        if (
+          typeof name !== "string" ||
+          !/^[-\p{L}\p{N} _]{1,14}$/u.test(name.trim()) ||
+          !Number.isInteger(look) ||
+          look < 0 ||
+          look > 5
+        )
+          return cb({
+            error: "Bitte einen kurzen Spitznamen ohne Sonderzeichen wählen.",
+          });
+        if (
+          list.some((p) => p.name.toLowerCase() === name.trim().toLowerCase())
+        )
+          return cb({ error: "Dieser Name ist bereits vergeben." });
+        id = list.length;
+        r.keys.push(randomUUID());
+        list.push({
+          name: name.trim(),
+          seat: -1,
+          look,
+          x: 2 + (id % 8) * 2,
+          y: 6 + Math.floor(id / 8),
+          online: true,
+          bot: false,
+        });
+      }
+    }
+    key = r.keys[id + 1];
+    const old = online.get(key);
+    if (old) io.sockets.sockets.get(old)?.disconnect();
+    online.set(key, socket.id);
+    if (id >= 0) r.s.players[id].online = true;
+    socket.join(r.s.code);
+    cb({ id, token: key, code: r.s.code });
+    sync(r);
+  });
+  socket.on("action", (kind, v, cb) => {
+    if (!key || rooms.get(r.s.code) !== r) return;
+    tick(r);
+    const s = r.s,
+      p = s.players[id],
+      now = Date.now(),
+      t = phase(s.index).type;
+    let ok = false;
+    if (
+      kind === "skip" &&
+      id === 0 &&
+      s.players.some((pl) => pl.bot) &&
+      s.end &&
+      v === s.index
+    ) {
+      s.end = Date.now();
+      advance(s);
+      ok = true;
+    } else if (
+      kind === "start" &&
+      id === -1 &&
+      s.index === -1 &&
+      s.players.length === 15
+    ) {
+      start(r);
+      ok = true;
+    } else if (
+      kind === "move" &&
+      p &&
+      ["Lobby", "Arbeit"].includes(t) &&
+      now - lastMove >= 75 &&
+      Array.isArray(v)
+    ) {
+      const [x, y] = v;
+      if (
+        Number.isInteger(x) &&
+        Number.isInteger(y) &&
+        Math.abs(x - p.x) + Math.abs(y - p.y) === 1 &&
+        free(x, y)
+      ) {
+        p.x = x;
+        p.y = y;
+        lastMove = now;
+        dirty.add(s.code);
+      }
+      return;
+    } else if (
+      kind === "say" &&
+      p &&
+      Number.isInteger(v) &&
+      lines[v] &&
+      now - lastSay > 1500
+    ) {
+      lastSay = now;
+      io.to(s.code).emit("bubble", id, lines[v]);
+      return;
+    } else if (
+      kind === "note" &&
+      p &&
+      ["Positionen", "Versammlung", "Diskussion"].includes(t) &&
+      p.seat >= 0 &&
+      Math.floor(p.seat / 5) !== [0, 0, 1, 0, 2][phase(s.index).day] &&
+      now - lastNote > 3000 &&
+      Number.isInteger(v) &&
+      objections[v]
+    ) {
+      lastNote = now;
+      s.notes.push(p.name + " · " + objections[v]);
+      ok = true;
+    } else ok = act(s, id, kind, v);
+    if (ok) sync(r);
+    if (typeof cb === "function") cb(ok);
+  });
+  socket.on("disconnect", () => {
+    if (key && online.get(key) === socket.id) {
+      online.delete(key);
+      if (id >= 0 && rooms.has(r.s.code)) {
+        r.s.players[id].online = false;
+        sync(r);
+      }
+    }
+  });
+});
+http.listen(Number(process.env.PORT || 3000), "0.0.0.0", () =>
+  console.log("Dilemma-Taxi bereit"),
+);

@@ -1,0 +1,9 @@
+dilemmataxi.tinfo.space {
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options SAMEORIGIN
+    }
+    reverse_proxy taxi:3000
+}

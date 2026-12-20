@@ -1,7 +1,8 @@
 import {
   phase,
   type State,
-  inside,
+  council,
+  roleOf,
   rotation,
   job,
   names,
@@ -19,7 +20,9 @@ export function guidance(
     me = s.players[id],
     seat = me?.seat,
     k = seat % 5,
-    inner = inside(seat, d);
+    circle = council(s, d),
+    order = circle.indexOf(seat),
+    inner = order >= 0;
   const next = phase(s.index + 1);
   const up =
     s.index < 0
@@ -39,7 +42,10 @@ export function guidance(
           "Finde deine Figur",
           "Deine Figur hat einen gelben Ring. Klicke auf den Boden zum Laufen. Die Lehrkraft startet.",
         )
-      : cue("Zeige den QR-Code", "Starte, sobald alle 15 Plätze besetzt sind.");
+      : cue(
+          "Zeige den QR-Code",
+          "Starte, sobald mindestens zwei Personen da sind.",
+        );
   if (p.type === "Drei Monate später")
     return cue(
       "Lest die Nachrichten",
@@ -61,23 +67,30 @@ export function guidance(
         "Begleite die Teams",
         "Jede Person testet einen Wert. Häkchen zeigen, wer schon eingereicht hat.",
       );
-    const role = job(seat, d);
+    const role = roleOf(s, seat, d);
     const done = s.submissions[seat] !== undefined;
     const peers = s.players.filter((u) => u.seat % 5 === k && u.seat !== seat);
-    const rep = s.players.find((u) => u.seat % 5 === k && job(u.seat, d) === 2);
+    const rep = s.players.find(
+      (u) => u.seat % 5 === k && circle.includes(u.seat),
+    );
     const nextStep =
       rotation[d] < 0
         ? "Besprecht, wer das Risiko trägt."
         : role === 2
           ? "Du sprichst gleich für euer Team. Bereite einen Satz vor."
-          : rep?.name + " spricht für euch. Gib eine Empfehlung mit Grund.";
+          : rep
+            ? rep.name + " spricht für euch. Gib eine Empfehlung mit Grund."
+            : "Bereite einen Einwand vor.";
     if (done)
       return cue(
         "Eingereicht · " + s.submissions[seat],
         (s.players.some((u) => u.bot)
           ? "Vergleiche deinen Wert mit den Bots. "
-          : "Vergleiche mit " + peers.map((u) => u.name).join(" und ") + ". ") +
-          nextStep,
+          : !peers.length
+            ? "Erkläre deinen Wert. "
+            : "Vergleiche mit " +
+              peers.map((u) => u.name).join(" und ") +
+              ". ") + nextStep,
       );
     return cue(
       ["Teste deinen Vorschlag", "Prüfe einen Grenzfall", "Teste und begründe"][
@@ -90,8 +103,11 @@ export function guidance(
       ][role],
     );
   }
-  const turn = Math.min(4, Math.max(0, Math.floor(seconds / 15)));
-  const speaker = s.players.find((u) => u.seat === rotation[d] * 5 + turn);
+  const turn = Math.min(
+    circle.length - 1,
+    Math.max(0, Math.floor(seconds / 15)),
+  );
+  const speaker = s.players.find((u) => u.seat === circle[turn]);
   const prompt = [
     "",
     "„Für alle zusammen wäre es besser, wenn …“",
@@ -103,25 +119,27 @@ export function guidance(
     return cue(
       "Die Plätze sind verteilt",
       !me
-        ? "Erkläre die Rollen. Nur die fünf Vertreter stimmen ab."
+        ? "Erkläre die Rollen. Nur die Mitglieder des Innenkreises stimmen ab."
         : inner
           ? "Du bist an Stelle " +
-            (k + 1) +
+            (order + 1) +
             " dran. Bereite 15 Sekunden Redezeit vor. " +
             prompt
           : "Höre auf Lücken in den Argumenten. Du kannst einen Einwand senden oder den Gastplatz anfragen.",
     );
   if (p.type === "Positionen") {
-    const mine = inner && k === turn;
+    const mine = inner && order === turn;
     return cue(
-      mine ? "Sprich jetzt laut" : speaker?.name + " spricht · " + names[turn],
+      mine
+        ? "Sprich jetzt laut"
+        : speaker?.name + " spricht · " + names[speaker!.seat % 5],
       mine
         ? prompt
         : !me
           ? "Jede Abteilung hat 15 Sekunden."
           : inner
-            ? k > turn
-              ? "Du sprichst an Stelle " + (k + 1) + ". " + prompt
+            ? order > turn
+              ? "Du sprichst an Stelle " + (order + 1) + ". " + prompt
               : "Hör den anderen zu. Was spricht gegen eure Idee?"
             : observe[(k + d) % 5],
       mine,
@@ -129,8 +147,16 @@ export function guidance(
   }
   if (p.type === "Diskussion") {
     const j = Math.floor(seconds / 20),
-      guest = s.queue[j],
+      guest = s.floorId >= 0 ? s.floorId : s.queue[j],
       mine = guest === id && id >= 0;
+    if (s.floorId >= 0)
+      return cue(
+        mine ? "Du hast das Wort" : s.players[guest].name + " hat das Wort",
+        mine
+          ? "Sprich jetzt laut und begründe deine Position."
+          : "Hört zu. Die Lehrkraft moderiert.",
+        mine,
+      );
     return cue(
       mine
         ? "Du hast den Gastplatz"
@@ -140,9 +166,11 @@ export function guidance(
       mine
         ? "Sag deinen Einwand laut. Zum Beispiel „Was passiert, wenn …?“"
         : !me
-          ? "Achte auf den Wechsel nach je 20 Sekunden."
+          ? "Du kannst das Wort gezielt vergeben."
           : inner
-            ? "Antwortet auf einen Einwand. Was könnte eure Meinung ändern?"
+            ? s.players.length === 2
+              ? "Tauscht die Rollen. Was spricht für die andere Seite?"
+              : "Antwortet auf einen Einwand. Was könnte eure Meinung ändern?"
             : s.queue.indexOf(id) > j
               ? "Du bist vorgemerkt. Halte deinen Einwand bereit."
               : "Höre zu und schicke einen Einwand.",

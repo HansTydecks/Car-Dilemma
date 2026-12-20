@@ -44,9 +44,11 @@ import {
   tasks,
   lines,
   objections,
-  job,
   jobs,
-  inside,
+  council,
+  duration,
+  roleOf,
+  teamValue,
   places,
   titles,
   test,
@@ -120,7 +122,7 @@ function home() {
  <section class="hero"><div class="intro"><small><b class="checks"></b> DAS ETHIK-PLANSPIEL</small>
  <h1>Dilemma<span>-</span>Taxi</h1>
  <p>Ihr baut ein selbstfahrendes Taxi. In fünf Tagen entscheidet ihr, ob es auf die Straße darf.</p>
- <div class="facts">${icon("users-round")} 15 Spielende <i></i>${icon("timer")} 30 Minuten</div>
+ <div class="facts">${icon("users-round")} 2–15 Spielende <i></i>${icon("timer")} 30 Minuten</div>
  <form id="room"><label for="code">Raumcode</label><div class="join"><input id="code" value="${code}" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required><button>Beitreten ${icon("arrow-right")}</button></div></form>
  ${btn("demo", icon("play") + " Alleine ausprobieren", "text")}</div>
  <div class="art"><img src="./prototyp.svg" alt="Prototyp des autonomen Taxis"></div></section>
@@ -216,7 +218,11 @@ function login() {
         close();
         sessionStorage.removeItem(key);
         home();
-        modal("Raum nicht mehr verfügbar", "<p>Die Sitzung ist abgelaufen oder der Server wurde neu gestartet. Die Lehrkraft erstellt einen neuen Raum und teilt den neuen Code.</p>" + btn("close", "Zur Startseite", "wide"));
+        modal(
+          "Raum nicht mehr verfügbar",
+          "<p>Die Sitzung ist abgelaufen oder der Server wurde neu gestartet. Die Lehrkraft erstellt einen neuen Raum und teilt den neuen Code.</p>" +
+            btn("close", "Zur Startseite", "wide"),
+        );
         return;
       }
       message(res?.error || "Keine Verbindung. Bitte erneut versuchen.");
@@ -239,6 +245,9 @@ function leave() {
   for (let i = 0; i < 5; i++) sessionStorage.removeItem(s.code + "q" + i);
   location.href = "/";
 }
+socket.on("reindex", (n) => {
+  id = n;
+});
 socket.on("positions", (ps) =>
   ps.forEach(([x, y]: number[], i: number) => {
     if (s.players[i]) Object.assign(s.players[i], { x, y });
@@ -265,7 +274,7 @@ socket.on("state", (state) => {
       world = m.office(
         $("#office"),
         () => s,
-        id,
+        () => id,
         (v) => socket.emit("action", "move", v),
         visit,
         (i) => {
@@ -287,18 +296,21 @@ socket.on("state", (state) => {
 });
 function elapsed() {
   return (
-    phase(s.index).seconds - ((s.end - Date.now() - offset) * s.speed) / 1000
+    duration(s) -
+    ((s.end - (s.pausedAt || Date.now() + offset)) * s.speed) / 1000
   );
 }
 function clock() {
   if (!s || !$("#clock")) return;
   const p = phase(s.index),
-    n = Math.max(0, Math.ceil(p.seconds - elapsed()));
+    n = Math.max(0, Math.ceil(duration(s) - elapsed()));
   $("#clock").textContent = !socket.connected
     ? "Offline"
-    : !s.end
-      ? ""
-      : Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
+    : s.pausedAt
+      ? "Pausiert"
+      : !s.end
+        ? ""
+        : Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
   const turn =
     p.type === "Positionen"
       ? Math.floor(elapsed() / 15)
@@ -355,8 +367,8 @@ function panel() {
     me = s.players[id],
     seat = me?.seat,
     k = seat % 5,
-    inner = inside(seat, d),
-    turn = Math.floor(elapsed() / 15);
+    circle = council(s, d),
+    inner = circle.includes(seat);
   let html = "";
   const roster = s.players
     .map(
@@ -373,8 +385,8 @@ function panel() {
   if (s.index < 0) {
     html =
       "<small>EMPFANG · " +
-      s.players.length +
-      " / 15</small><h2>" +
+      s.players.filter((u) => u.online).length +
+      " online</small><h2>" +
       (me ? "Hallo, " + me.name + "!" : "Raum " + s.code) +
       "</h2>";
     if (!me) {
@@ -383,10 +395,10 @@ function panel() {
         qr +
         '">' +
         btn("copy", icon("copy") + " Einladungslink kopieren", "light wide") +
-        "<p>Plant 3 Minuten für den Beitritt ein. Nach dem Start bleiben 27 Minuten inklusive Auswertung.</p>" +
-        (s.players.length === 15
+        "<p>Plant 3 Minuten für den Beitritt ein. Die Partie dauert bis zu 27 Minuten plus Pausen.</p>" +
+        (s.players.filter((u) => u.online).length >= 2
           ? btn("start", "Partie starten →", "wide")
-          : "<b>Warte auf " + (15 - s.players.length) + " Personen</b>");
+          : "<b>Ab zwei Personen kannst du starten.</b>");
       if (!qr)
         QRCode.toDataURL(link(), { margin: 1 }).then((v) => {
           qr = v;
@@ -416,25 +428,28 @@ function panel() {
   } else if (p.type === "Arbeit") {
     const dayResult = recap(d);
     if (!me) {
-      html = `<small>Spielleitung</small><h2>${headlines[d]}</h2><p>${scenes[d]}</p><b>${Object.keys(s.submissions).length} von 15 Tests</b><div class="roster">${roster}</div><p>${rotation[d] < 0 ? "Die Teams besprechen ihre Testwerte." : "Gleich beginnt die Fishbowl. Jede Abteilung hat 15 Sekunden."}</p>`;
+      html = `<small>Spielleitung</small><h2>${headlines[d]}</h2><p>${scenes[d]}</p><b>${Object.keys(s.submissions).length} von ${s.players.length} Tests</b><div class="roster">${roster}</div><p>${rotation[d] < 0 ? "Die Teams besprechen ihre Testwerte." : "Gleich beginnt die Fishbowl. Jedes Mitglied des Innenkreises hat 15 Sekunden."}</p>`;
     } else {
-      const role = job(seat, d),
+      const role = roleOf(s, seat, d),
         done = s.submissions[seat] !== undefined;
       const team = s.players
         .filter((u) => u.seat % 5 === k)
         .sort((a, b) => a.seat - b.seat);
-      const rep = team.find((u) => job(u.seat, d) === 2)!;
+      const rep = team.find((u) => circle.includes(u.seat))!;
       const members = team
         .filter((u) => u !== me)
         .map((u) => u.name)
         .join(" und ");
-      const action = s.players.some((u) => u.bot)
-        ? "Vergleiche deinen Wert mit beiden Bots. Welchen Wert würdest du dem Team empfehlen?"
-        : rotation[d] < 0
-          ? "Besprecht im Team, was euer Wert für Lea bedeutet."
-          : role === 2
-            ? "Du sprichst gleich für das Team. Einigt euch auf eine Empfehlung."
-            : "Gib " + rep.name + " einen Grund für eure Empfehlung.";
+      const action =
+        rotation[d] >= 0 && !rep
+          ? "Du bist im Außenkreis. Bereite einen Einwand vor."
+          : s.players.some((u) => u.bot)
+            ? "Vergleiche deinen Wert mit beiden Bots. Welchen Wert würdest du dem Team empfehlen?"
+            : rotation[d] < 0
+              ? "Besprecht im Team, was euer Wert für Lea bedeutet."
+              : role === 2
+                ? "Du sprichst gleich im Innenkreis. Bereite eine Empfehlung vor."
+                : "Gib " + rep.name + " einen Grund für eure Empfehlung.";
       const identity = `<small class="tag" style="--team:${colors[k]}">${names[k]}</small>`;
       const summary = `<div class="summary"><b>Gestern</b> ${dayResult}<br>Team · ${s.stress >= 60 ? "erschöpft" : s.stress >= 40 ? "unter Druck" : "im Zeitplan"}</div>`;
       const assignment = btn(
@@ -456,8 +471,10 @@ function panel() {
           (d === 0
             ? "<p>Bis Freitag muss das Taxi fahren. Zwölf Jobs stehen auf dem Spiel.</p><h3>Deine Rolle</h3><p>" +
               interests[k] +
-              "</p><p>Dein Team · " +
-              members +
+              "</p><p>" +
+              (members
+                ? "Dein Team · " + members
+                : "Du vertrittst deinen Bereich allein. Tausche dich mit den anderen aus.") +
               "</p>"
             : summary) +
           '<div class="focus"><b>Heute · ' +
@@ -490,12 +507,14 @@ function panel() {
                 .join("") +
               '</div><p class="muted">' +
               (team.every((u) => s.submissions[u.seat] !== undefined)
-                ? "Aktuell gilt der mittlere Wert: " +
-                  team
-                    .map((u) => s.submissions[u.seat])
-                    .sort((a, b) => a - b)[1] +
+                ? (team.length === 3
+                    ? "Mittlerer Wert · "
+                    : team.length === 2
+                      ? "Gerundeter Durchschnitt · "
+                      : "Dein Wert gilt · ") +
+                  teamValue(team.map((u) => s.submissions[u.seat])) +
                   "."
-                : "Noch fehlen Tests. Bei drei Werten gilt der mittlere.") +
+                : "Noch fehlen Tests. Zwei Werte werden gemittelt, bei drei gilt der mittlere.") +
               "</p>"
             : "<p>" +
               [
@@ -512,15 +531,17 @@ function panel() {
                 "Stimme dich ab",
               ][role] +
               "</b><p>" +
-              [
-                "Wähle einen Wert, teste ihn und reiche ihn ein.",
-                "Teste einen besonders hohen oder niedrigen Wert und reiche ihn ein.",
-                s.players.some((u) => u.bot)
-                  ? "Teste einen eigenen Wert. Vergleiche ihn nach der Abgabe mit den beiden anderen."
-                  : "Frag " +
-                    members +
-                    " nach einem Wert. Teste ihn und reiche ihn ein.",
-              ][role] +
+              (!members
+                ? "Teste deinen Wert, reiche ihn ein und erkläre den anderen deine Wahl."
+                : [
+                    "Wähle einen Wert, teste ihn und reiche ihn ein.",
+                    "Teste einen besonders hohen oder niedrigen Wert und reiche ihn ein.",
+                    s.players.some((u) => u.bot)
+                      ? "Teste einen eigenen Wert. Vergleiche ihn nach der Abgabe mit den beiden anderen."
+                      : "Frag " +
+                        members +
+                        " nach einem Wert. Teste ihn und reiche ihn ein.",
+                  ][role]) +
               "</p></div>") +
           assignment +
           "<h3>Gespräch im Team</h3><p>" +
@@ -553,7 +574,12 @@ function panel() {
       html +=
         "<p>" +
         scenes[d] +
-        "</p><p class=reason>Ihr sprecht im Klassenraum. Erst die fünf Vertreter, dann Gäste. Nur die Vertreter stimmen ab.</p>";
+        "</p><p class=reason>Ihr sprecht im Klassenraum. Der Innenkreis stimmt ab. Heute im Innenkreis · " +
+        s.players
+          .filter((u) => circle.includes(u.seat))
+          .map((u) => u.name)
+          .join(", ") +
+        ".</p>";
     if (p.type === "Positionen" || p.type === "Abstimmung")
       html +=
         "<p>" +
@@ -581,7 +607,8 @@ function panel() {
         "</p>";
     html += guidance(s, id, elapsed());
     if (p.type === "Positionen") html += '<b id="speech"></b>';
-    if (p.type === "Diskussion") html += '<b id="guestTime"></b>';
+    if (p.type === "Diskussion" && s.floorId < 0 && s.players.length > 2)
+      html += '<b id="guestTime"></b>';
     if (voting)
       html += optionsNow.map((t, i) => btn("vote" + i, t, "wide")).join("");
     else if (!poll && p.type !== "Ergebnis")
@@ -606,9 +633,39 @@ function panel() {
         .reverse()
         .map((t) => '<p class="reason">' + t + "</p>")
         .join("");
-    if (poll) html += "<p>" + s.voted.length + " von 5 Stimmen</p>";
+    if (poll)
+      html += "<p>" + s.voted.length + " von " + circle.length + " Stimmen</p>";
     if (p.type !== "Ergebnis" && !voting)
       html += btn("caseinfo", "Fall & Perspektive", "text");
+  }
+  if (!me && s.index >= 0 && s.end) {
+    const floor =
+      p.type === "Diskussion"
+        ? '<details id="floor" ' +
+          ($("#floor")?.hasAttribute("open") ? "open" : "") +
+          "><summary>Wort erteilen</summary>" +
+          btn("autoFloor", "Automatisch", "light") +
+          s.players
+            .map((u, i) =>
+              u.online
+                ? btn("floor" + i, u.name, s.floorId === i ? "" : "light")
+                : "",
+            )
+            .join("") +
+          "</details>"
+        : "";
+    html =
+      '<section class="moderation"><small>Moderation</small><div>' +
+      btn(
+        s.pausedAt ? "resume" : "pause",
+        s.pausedAt ? "Fortsetzen" : "Zeit anhalten",
+        "dark",
+      ) +
+      btn("nextPhase", "Weiter →", "light") +
+      "</div>" +
+      floor +
+      "</section>" +
+      html;
   }
   $("aside").innerHTML = html;
   $("#tools").classList.toggle(
@@ -757,11 +814,11 @@ function roleCard() {
     "<p>" +
       interests[k] +
       "</p><b>Heute · " +
-      jobs[job(seat, d)] +
+      jobs[roleOf(s, seat, d)] +
       "</b><p>" +
       scenes[d] +
       "</p><p>" +
-      tasks[k][4 + job(seat, d)] +
+      tasks[k][4 + roleOf(s, seat, d)] +
       "</p><p>" +
       recap(d) +
       "</p>",
@@ -949,6 +1006,30 @@ document.addEventListener("click", (e) => {
   if (!a) return;
   e.preventDefault();
   const num = Number(a.match(/\d+$/)?.[0]);
+  if (
+    ["pause", "resume", "nextPhase", "autoFloor"].includes(a) ||
+    a.startsWith("floor")
+  ) {
+    const op =
+      a === "nextPhase"
+        ? "next"
+        : a === "autoFloor" || a.startsWith("floor")
+          ? "floor"
+          : a;
+    if (
+      op === "next" &&
+      !confirm(
+        "Phase jetzt beenden? Es zählen die bisher eingegangenen Beiträge.",
+      )
+    )
+      return;
+    socket.emit("action", "moderate", [
+      s.index,
+      op,
+      a === "autoFloor" ? -1 : num,
+    ]);
+    return;
+  }
   if (a.startsWith("look")) {
     selected = num;
     document
@@ -978,7 +1059,7 @@ document.addEventListener("click", (e) => {
           sound();
           if (kind === "submit") $("aside").scrollTop = 0;
           if (kind === "submit")
-            message("Test gespeichert. Vergleicht eure Werte!");
+            message("Test gespeichert. Besprecht die Folgen!");
         } else message("Zurzeit nicht möglich. Prüfe Phase und Plätze.");
       },
     );
@@ -1038,7 +1119,7 @@ document.addEventListener("click", (e) => {
     teacher: () =>
       modal(
         "Partie für die Klasse",
-        "<p>15 Lernende, je ein Gerät und eine gemeinsame Diskussion im Klassenraum. Teile nach dem Erstellen den QR-Code. Diese Ansicht bleibt deine Spielleitung.</p>" +
+        "<p>2–15 Lernende, je ein Gerät und eine gemeinsame Diskussion im Klassenraum. Teile nach dem Erstellen den QR-Code. Diese Ansicht bleibt deine Spielleitung.</p>" +
           btn("create", "Raum erstellen →", "wide"),
       ),
     create: () => enter({ mode: "create" }),
@@ -1093,7 +1174,7 @@ document.addEventListener("click", (e) => {
     info: () =>
       modal(
         "So spielt ihr",
-        "<h3>1 · Ankommen</h3><p>Die Lehrkraft erstellt einen Raum. 15 Personen treten mit Spitznamen bei. In der Demo spielen 14 Bots mit. Mit „Weiter“ überspringst du eine Phase.</p><h3>2 · Entwickeln</h3><p>Bewege dich mit WASD, Pfeiltasten oder Klick. Besuche deine Abteilung. Ändere einen Python-Wert, teste ihn und reiche ihn ein. Besprecht die Folgen im Team.</p><h3>3 · Diskutieren</h3><p>Ihr sprecht im Klassenraum. Jede Abteilung hat 15 Sekunden. Der Außenkreis kann Einwände senden und 20 Sekunden lang den Gastplatz besetzen. Nur die fünf Vertreter stimmen ab. Bei Gleichstand bleibt die Regel bestehen oder das Taxi in der Garage.</p><h3>4 · Urteilen</h3><p>Prüft die Folgen eurer Regel für alle und fragt, ob ihr sie als allgemeines Gesetz wollen könnt. Die Zahlen sind fiktive Modellannahmen.</p>",
+        "<h3>1 · Ankommen</h3><p>Die Lehrkraft erstellt einen Raum. 2 bis 15 Personen treten mit Spitznamen bei. In der Demo spielen 14 Bots mit. Mit „Weiter“ überspringst du eine Phase.</p><h3>2 · Entwickeln</h3><p>Bewege dich mit WASD, Pfeiltasten oder Klick. Besuche deine Abteilung. Ändere einen Python-Wert, teste ihn und reiche ihn ein. Besprecht die Folgen im Team.</p><h3>3 · Diskutieren</h3><p>Ihr sprecht im Klassenraum. Jedes Mitglied des Innenkreises hat 15 Sekunden. Der Außenkreis kann Einwände senden und 20 Sekunden lang den Gastplatz besetzen. Nur die Mitglieder des Innenkreises stimmen ab. Bei Gleichstand bleibt die Regel bestehen oder das Taxi in der Garage.</p><h3>4 · Urteilen</h3><p>Prüft die Folgen eurer Regel für alle und fragt, ob ihr sie als allgemeines Gesetz wollen könnt. Die Zahlen sind fiktive Modellannahmen.</p>",
       ),
   };
   actions[a]?.();

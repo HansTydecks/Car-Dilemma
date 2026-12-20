@@ -6,7 +6,9 @@ import {
   names,
   rotation,
   job,
-  inside,
+  council,
+  duration,
+  teamValue,
   bounds,
 } from "./shared.ts";
 const pct = (n: number) => Math.max(0, Math.min(100, n));
@@ -18,20 +20,20 @@ function work(s: State, d: number) {
       .map((i) => s.submissions[i])
       .filter((n) => n !== undefined);
     completed += results.length;
-    if (results.length)
-      s.params[k] =
-        results.length === 3 ? results.sort((a, b) => a - b)[1] : results[0];
+    if (results.length) s.params[k] = teamValue(results);
   }
+  const total = s.players.length || 15,
+    scaled = Math.round((15 * completed) / total);
   const [cost, limit, boost, target] = s.params;
   s.money -= 7000 + cost * 1000;
-  s.progress = pct(s.progress + 5 + completed);
+  s.progress = pct(s.progress + 5 + scaled);
   s.stress = pct(
-    s.stress + 12 - Math.floor(completed / 3) + (s.money < 10000 ? 8 : 0),
+    s.stress + 12 - Math.floor(scaled / 3) + (s.money < 10000 ? 8 : 0),
   );
   s.safety = pct(
     s.safety +
       cost * 3 +
-      (completed >= 10 ? 3 : -3) -
+      (scaled >= 10 ? 3 : -3) -
       (s.stress >= 60 ? 5 : 0) -
       (35 + boost >= limit ? 4 : 0),
   );
@@ -46,7 +48,9 @@ function work(s: State, d: number) {
     day: d,
     text:
       completed +
-      "/15 Tests · " +
+      "/" +
+      total +
+      " Tests · " +
       names.map((n, k) => n + " " + s.params[k]).join(" · ") +
       " · Sicherheit " +
       s.safety +
@@ -140,7 +144,9 @@ export function advance(s: State) {
   if (old.type === "Arbeit") work(s, old.day);
   if (old.type === "Abstimmung") decide(s, old.day);
   const p = phases[++s.index];
-  s.end = p.seconds ? s.end + (p.seconds * 1000) / s.speed : 0;
+  s.floorId = -1;
+  s.pausedAt = 0;
+  s.end = p.seconds ? s.end + (duration(s) * 1000) / s.speed : 0;
   if (p.type === "Arbeit") {
     s.submissions = {};
     s.notes = [];
@@ -151,7 +157,7 @@ export function advance(s: State) {
   if (s.players.some((p) => p.bot))
     for (const pl of s.players.filter((p) => p.bot)) {
       if (p.type === "Arbeit") s.submissions[pl.seat] = bounds[pl.seat % 5][2];
-      if (p.type === "Abstimmung" && inside(pl.seat, p.day))
+      if (p.type === "Abstimmung" && council(s, p.day).includes(pl.seat))
         s.votes[pl.seat] = pl.seat % 2;
     }
 }
@@ -159,7 +165,7 @@ export function act(s: State, id: number, action: string, value: number) {
   const p = phase(s.index),
     seat = s.players[id]?.seat;
   if (seat === undefined || seat < 0 || !Number.isInteger(value)) return false;
-  const inner = inside(seat, p.day);
+  const inner = council(s, p.day).includes(seat);
   if (action === "test" && p.type === "Arbeit") {
     const [min, max] = bounds[seat % 5];
     if (value < min || value > max) return false;
@@ -178,7 +184,8 @@ export function act(s: State, id: number, action: string, value: number) {
     ["Versammlung", "Positionen", "Diskussion"].includes(p.type) &&
     !s.queue.includes(id)
   ) {
-    const elapsed = 60 - ((s.end - Date.now()) * s.speed) / 1000;
+    const elapsed =
+      60 - ((s.end - (s.pausedAt || Date.now())) * s.speed) / 1000;
     if (p.type === "Diskussion")
       while (s.queue.length <= Math.floor(elapsed / 20)) s.queue.push(-1);
     if (s.queue.length >= 3) return false;

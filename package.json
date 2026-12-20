@@ -4,7 +4,7 @@
     "start": "node server.ts",
     "dev": "npm run build && npm start",
     "build": "tsc --noEmit --target es2022 --moduleResolution bundler --module esnext --skipLibCheck --allowImportingTsExtensions --esModuleInterop client.ts server.ts main.ts && vite build",
-    "test": "node geometry.test.mjs && node guidance.test.mjs && node multiplayer.test.mjs"
+    "test": "node geometry.test.mjs && node guidance.test.mjs && node multiplayer.test.mjs && node groups.test.mjs"
   },
   "dependencies": {
     "@codemirror/lang-python": "^6.2.1",
@@ -14,16 +14,17 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/qrcode": "^1.5.6",
+    "@types/three": "^0.187.0",
     "codemirror": "^6.0.2",
     "express": "^5.3.0",
     "lucide": "^1.94.0",
-    "phaser": "^3.90.0",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "pyodide": "^0.27.7",
     "qrcode": "^1.5.4",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
+    "three": "^0.187.0",
     "typescript": "^5.9.3",
     "vite": "^6.4.6"
   }

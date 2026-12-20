@@ -141,6 +141,8 @@ export function fresh() {
     index: -1,
     end: 0,
     speed: 1,
+    pausedAt: 0,
+    floorId: -1,
     params: bounds.map((b) => b[2]),
     submissions: {} as Record<number, number>,
     votes: {} as Record<number, number>,
@@ -304,3 +306,41 @@ export const observe = [
   "Wo wird jemand bloß als Mittel benutzt?",
   "Was spricht für die Gegenposition?",
 ];
+
+// Always staff the braking and sensor desks, then add the other departments.
+export const seatsFor = (count: number) =>
+  [1, 2, 0, 4, 3, 6, 7, 5, 9, 8, 11, 12, 10, 14, 13].slice(0, count);
+export function council(s: State, d: number) {
+  const r = rotation[d];
+  if (r < 0) return [];
+  const sorted = s.players.map((p) => p.seat).sort((a, b) => a - b);
+  if (sorted.length === 2) return sorted;
+  const count = Math.min(5, Math.max(2, Math.ceil(sorted.length / 3)));
+  return Array.from(
+    { length: count },
+    (_, i) => sorted[(r * count + i) % sorted.length],
+  );
+}
+export function roleOf(s: State, seat: number, d: number) {
+  if (rotation[d] < 0) return job(seat, d);
+  return council(s, d).includes(seat) ? 2 : Math.min(1, job(seat, d));
+}
+export function teamValue(values: number[]) {
+  const a = values.slice().sort((x, y) => x - y);
+  return a.length === 2
+    ? Math.round((a[0] + a[1]) / 2)
+    : a[Math.floor(a.length / 2)];
+}
+export function duration(s: State) {
+  const p = phase(s.index);
+  return p.type === "Positionen" ? 15 * council(s, p.day).length : p.seconds;
+}
+export function canStep(x: number, y: number, a: number, b: number) {
+  return (
+    Number.isInteger(a) &&
+    Number.isInteger(b) &&
+    Math.max(Math.abs(x - a), Math.abs(y - b)) === 1 &&
+    free(a, b) &&
+    (x === a || y === b || (free(x, b) && free(a, y)))
+  );
+}

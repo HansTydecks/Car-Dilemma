@@ -1000,3 +1000,59 @@ aside .text {
     margin: 8px 0;
   }
 }
+.moderation {
+  border-bottom: 1px solid #d6e1de;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+}
+.moderation > div {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.moderation button {
+  min-height: 36px;
+  font-size: 14px;
+  padding: 8px 12px;
+}
+.moderation summary {
+  cursor: pointer;
+  margin: 10px 0 5px;
+  font-weight: 700;
+}
+.moderation details button {
+  margin: 2px;
+  font-size: 13px;
+}
+#office {
+  position: relative;
+  touch-action: none;
+}
+#office canvas {
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+.nameplate {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 2px 6px;
+  font-size: clamp(10px, 0.82vw, 13px);
+  line-height: 1.35;
+  font-weight: 800;
+  border-radius: 6px;
+  color: white;
+  background: #193747ed;
+  box-shadow: 0 2px 4px #18354822;
+}
+.nameplate.mine,
+.nameplate.speaking {
+  background: #ffcb35;
+  color: #142e38;
+  z-index: 2;
+}
+.nameplate.speaking {
+  background: white;
+}

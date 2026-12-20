@@ -1,7 +1,7 @@
 # Dilemma-Taxi
 
 Beachten Sie für den öffentlichen Betrieb [ONLINE.md](ONLINE.md).
-Kooperatives Planspiel für 15 Lernende an je einem Gerät und eine Lehrkraft. Alle befinden sich im selben Klassenraum. Die Gespräche finden mündlich statt.
+Kooperatives Planspiel für 2 bis 15 Lernende an je einem Gerät und eine Lehrkraft. Alle befinden sich im selben Klassenraum. Die Gespräche finden mündlich statt.
 
 ## Server starten
 
@@ -28,11 +28,13 @@ Für die Klasse eine für alle erreichbare Adresse verwenden, etwa die LAN-Adres
 
 Der Server lauscht auf allen Schnittstellen, standardmäßig an Port 3000. PORT und DB_FILE können überschrieben werden. Nur eine Serverinstanz betreiben. In einem geschützten Schulnetz bereitstellen. Für externe Zugriffe sind HTTPS, Zugangsbeschränkung und ein Reverse Proxy mit WebSocket-Unterstützung auf /socket.io/ erforderlich. Der Raumcode dient dem Beitritt. Bei gesetztem TEACHER_KEY ist das Erstellen einer Klasse kennwortgeschützt. Statisches Hosting allein unterstützt die gemeinsame Partie nicht.
 
+Die 3D-Räume brauchen WebGL 2. Ohne Grafikbeschleunigung sind die Aufgaben im Seitenbereich verfügbar. Pfeiltasten und WASD bewegen die Figur relativ zum Bildschirm. Ein Klick auf eine freie Stelle wählt den Laufweg.
+
 ## Unterricht vorbereiten
 
 - Aktuellen Browser mit JavaScript und WebAssembly verwenden. Beim ersten Python-Test lädt jedes Gerät ungefähr 14 MB vom Spielserver. Browser vorab mit der Demo testen.
-- 15 Geräte, Beamer und ein Blatt pro Person vorbereiten. Keine Klarnamen eingeben.
-- „Für Lehrkräfte“ wählen, Raum erstellen und Code zeigen. Sobald 15 Plätze besetzt sind, starten. Für den Beitritt drei Minuten einplanen. Die Lobby wartet bei Bedarf länger. Die Spieluhr läuft ab Start 27 Minuten. Die letzte Ansicht bleibt lesbar.
+- 2 bis 15 Geräte, Beamer und ein Blatt pro Person vorbereiten. Keine Klarnamen eingeben.
+- „Für Lehrkräfte“ wählen, Raum erstellen und Code zeigen. Ab zwei verbundenen Lernenden kann die Lehrkraft starten. Für den Beitritt drei Minuten einplanen. Die Lobby wartet bei Bedarf länger. Die Spieluhr läuft ab Start je nach Gruppengröße bis zu 27 Minuten. Die Lehrkraft kann die Uhr anhalten, fortsetzen und Phasen vorzeitig beenden. Bei angehaltener Uhr können die Lernenden weiterarbeiten. Während der Diskussion kann die Lehrkraft das Wort vergeben oder zur automatischen Moderation zurückkehren. Die letzte Ansicht bleibt lesbar.
 - Wiederverbinden funktioniert im selben Tab auch nach Neuladen. Tab während der Partie geöffnet lassen. Ein verlorener Tab kann seinen belegten Platz nicht über den Raumcode zurückholen. Bei Netzproblemen läuft die Zeit weiter. Fehlende Stimmen zählen als Enthaltung.
 - SQLite hält Spielstände, Sitzungsschlüssel und Voten maximal 24 Stunden ab Raumerstellung vor. Der laufende Server löscht sie automatisch, bei Ausfall nach dem Neustart. Die Klasse sieht nur aggregierte Ergebnisse. Einträge im Arbeitsblatt bleiben im jeweiligen Tab. Vor Verlassen drucken oder als PDF sichern.
 
@@ -51,7 +53,7 @@ Die Lernenden beurteilen denselben Konflikt aus zwei Perspektiven und begründen
 | 24:30–26 | Epilog | Welche eurer Entscheidungen erklärt den Vorfall? |
 | 26–30 | Reflexion | Wo führen verschiedene Begründungen zum gleichen Urteil? |
 
-Dienstag, Mittwoch und Freitag sprechen jeweils fünf neue Personen. Der Innenkreis vertritt alle Abteilungen. 20 Sekunden sammeln, je 15 Sekunden Position beziehen, 60 Sekunden diskutieren, 15 Sekunden verdeckt abstimmen, 10 Sekunden Ergebnis ansehen. Im Außenkreis Einwände senden und den Gastplatz für 20 Sekunden beantragen. Der Gast stimmt nicht mit ab. Bei Gleichstand bleibt die bisherige Regel bestehen oder die Freigabe entfällt.
+Dienstag, Mittwoch und Freitag wechselt der Innenkreis. Zu zweit entscheiden beide, bei 3 bis 15 Lernenden entscheiden je nach Gruppengröße zwei bis fünf. Jede Person kommt mindestens einmal in den Innenkreis. Unbesetzte Abteilungen behalten ihre Standardwerte. Die Zahl der Tests wird auf die tatsächliche Gruppengröße umgerechnet. 20 Sekunden sammeln, je 15 Sekunden Position beziehen, 60 Sekunden diskutieren, 15 Sekunden verdeckt abstimmen, 10 Sekunden Ergebnis ansehen. Im Außenkreis Einwände senden und den Gastplatz für 20 Sekunden beantragen. Der Gast stimmt nicht mit ab. Bei Gleichstand bleibt die bisherige Regel bestehen oder die Freigabe entfällt.
 
 Die angezeigte Sicherheit ist ein fiktiver Prüfwert. Kosten, Risiken und Fahrzeugreaktionen sind bewusst vereinfacht. Die Folgen eines Manövers sind keine realen Unfallprognosen. Finanzielle Erfolge sagen nichts über die moralische Qualität eines Urteils aus.
 

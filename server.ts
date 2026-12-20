@@ -5,6 +5,9 @@ import { randomInt, randomUUID } from "node:crypto";
 import { Server } from "socket.io";
 import {
   approach,
+  canStep,
+  council,
+  seatsFor,
   fresh,
   free,
   phase,
@@ -34,7 +37,7 @@ const app = express(),
 app.disable("x-powered-by");
 app.get("/healthz", (_, res) => {
   db.prepare("SELECT code FROM rooms LIMIT 1").get();
-  res.set("Cache-Control", "no-store").json({ ok: true });
+  res.set("Cache-Control", "no-store").json({ ok: true, release: "three-1" });
 });
 app.use(express.static("dist"));
 const db = new DatabaseSync(process.env.DB_FILE || "taxi.sqlite");
@@ -71,14 +74,14 @@ function sync(r: Room) {
 function tick(r: Room) {
   const s = r.s;
   let changed = false;
-  while (s.end && Date.now() >= s.end) {
+  while (!s.pausedAt && s.end && Date.now() >= s.end) {
     advance(s);
     changed = true;
   }
   if (changed) sync(r);
 }
 function start(r: Room) {
-  const seats = Array.from({ length: 15 }, (_, i) => i);
+  const seats = seatsFor(r.s.players.length);
   r.s.players.forEach(
     (p) => (p.seat = seats.splice(randomInt(seats.length), 1)[0]),
   );
@@ -223,6 +226,7 @@ io.on("connection", (socket) => {
   });
   socket.on("action", (kind, v, cb) => {
     if (!key || rooms.get(r.s.code) !== r) return;
+    id = r.keys.indexOf(key) - 1;
     tick(r);
     const s = r.s,
       p = s.players[id],
@@ -230,6 +234,38 @@ io.on("connection", (socket) => {
       t = phase(s.index).type;
     let ok = false;
     if (
+      id === -1 &&
+      s.index >= 0 &&
+      s.end &&
+      Array.isArray(v) &&
+      v[0] === s.index &&
+      kind === "moderate"
+    ) {
+      const [, op, who] = v;
+      if (op === "pause" && !s.pausedAt) {
+        s.pausedAt = now;
+        ok = true;
+      }
+      if (op === "resume" && s.pausedAt) {
+        s.end += now - s.pausedAt;
+        s.pausedAt = 0;
+        ok = true;
+      }
+      if (op === "next") {
+        s.end = now;
+        advance(s);
+        ok = true;
+      }
+      if (
+        op === "floor" &&
+        t === "Diskussion" &&
+        Number.isInteger(who) &&
+        (who === -1 || s.players[who]?.online)
+      ) {
+        s.floorId = who;
+        ok = true;
+      }
+    } else if (
       kind === "skip" &&
       id === 0 &&
       s.players.some((pl) => pl.bot) &&
@@ -243,8 +279,16 @@ io.on("connection", (socket) => {
       kind === "start" &&
       id === -1 &&
       s.index === -1 &&
-      s.players.length === 15
+      s.players.filter((u) => u.online).length >= 2
     ) {
+      for (let i = s.players.length - 1; i >= 0; i--)
+        if (!s.players[i].online) {
+          r.keys.splice(i + 1, 1);
+          s.players.splice(i, 1);
+        }
+      s.players.forEach((_, i) =>
+        io.to(online.get(r.keys[i + 1])!).emit("reindex", i),
+      );
       start(r);
       ok = true;
     } else if (
@@ -255,12 +299,7 @@ io.on("connection", (socket) => {
       Array.isArray(v)
     ) {
       const [x, y] = v;
-      if (
-        Number.isInteger(x) &&
-        Number.isInteger(y) &&
-        Math.abs(x - p.x) + Math.abs(y - p.y) === 1 &&
-        free(x, y)
-      ) {
+      if (canStep(p.x, p.y, x, y)) {
         p.x = x;
         p.y = y;
         lastMove = now;
@@ -282,7 +321,7 @@ io.on("connection", (socket) => {
       p &&
       ["Positionen", "Versammlung", "Diskussion"].includes(t) &&
       p.seat >= 0 &&
-      Math.floor(p.seat / 5) !== [0, 0, 1, 0, 2][phase(s.index).day] &&
+      !council(s, phase(s.index).day).includes(p.seat) &&
       now - lastNote > 3000 &&
       Number.isInteger(v) &&
       objections[v]
@@ -297,6 +336,7 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {
     if (key && online.get(key) === socket.id) {
       online.delete(key);
+      id = r.keys.indexOf(key) - 1;
       if (id >= 0 && rooms.has(r.s.code)) {
         r.s.players[id].online = false;
         sync(r);

@@ -10,6 +10,8 @@ import {
   taxi,
   chair,
   upgrade,
+  sign,
+  nightShift,
 } from "./models";
 import {
   type State,
@@ -97,6 +99,21 @@ export function office(
     forum = boardroom(scene),
     street = road(scene),
     car = taxi(street);
+  const fleet = [-1, 1].map((side) => {
+    const route = street.clone();
+    const twin = route.children[street.children.indexOf(car)];
+    scene.add(route);
+    return { side, route, twin };
+  });
+  const vehicle = taxi(scene),
+    cups = nightShift(scene);
+  const screens = [
+    "",
+    "GERADEAUS  /  AUSWEICHEN",
+    "VERTRAG  /  ABSAGE",
+    "REGENFEHLER",
+    "START  /  STOPP",
+  ].map((t) => sign(scene, t, 14.4, 3.04, 1.86, 8.35, 1.44));
   lab.userData.room = forum.userData.room = true;
   const seats = Array.from({ length: 15 }, (_, i) => {
     const [x, y] = desks[i % 5];
@@ -270,9 +287,40 @@ export function office(
       street.visible = !!s.news.length;
       actors.forEach((a) => (a.fresh = true));
     }
-    street.visible = !!s.news.length || inspecting;
+    const ending = !!s.news.length;
+    const release = ending && s.choices[4] > 0 && s.incident !== 0;
+    const rollout =
+      release && p.type === "Drei Monate später" && elapsed < 4 && !reduce;
+    street.visible = (release && !rollout) || inspecting;
+    const multiple = inspecting && testCase === 6;
+    const scale = multiple ? 0.61 : 1;
+    street.scale.setScalar(scale);
+    street.position.set(12 * (1 - scale), 0, 9 * (1 - scale));
+    for (const { side, route } of fleet) {
+      route.visible = multiple;
+      if (multiple) {
+        route.scale.copy(street.scale);
+        route.position.copy(street.position);
+        route.position.z += side * 6.75;
+        route.getObjectByName("ball")!.visible = route.getObjectByName(
+          "bag",
+        )!.visible = false;
+      }
+    }
     lab.visible = !meet && !street.visible;
     forum.visible = meet && !street.visible;
+    const night = lab.visible && s.incident === 2 && d === 4 && !ending;
+    cups.visible = night;
+    sun.intensity = night ? 0.48 : 2.05;
+    fill.color.set(night ? "#729cef" : "#ddefff");
+    parent.classList.toggle("overtime", night);
+    screens.forEach((v, i) => (v.visible = i === d && forum.visible));
+    vehicle.visible = lab.visible;
+    const turn = rollout ? Math.min(1, elapsed / 1.6) : 0;
+    const travel = rollout ? Math.max(0, elapsed - 1.6) ** 2 * 1.65 : 0;
+    vehicle.position.set(12, Math.max(0.04, 0.39 - travel * 0.12), 14 + travel);
+    vehicle.rotation.y = (-turn * Math.PI) / 2;
+    if (rollout) redraw = true;
     const w = parent.clientWidth,
       h = parent.clientHeight;
     if (!w || !h) return;
@@ -292,6 +340,8 @@ export function office(
       redraw = true;
     }
     additions.rig.visible = lab.visible;
+    additions.rig.position.set(12, vehicle.position.y, vehicle.position.z);
+    additions.rig.rotation.y = vehicle.rotation.y;
     additions.scanner.visible = d >= 1;
     additions.stripe.visible = d >= 2;
     additions.lights.visible = d >= 4 || inspecting;
@@ -464,6 +514,14 @@ export function office(
         reduce ? 0 : elapsed + i * 1.7,
         talking || (speaker === i && i >= 0),
         lab.visible && seated,
+        lab.visible && seated && (s.stress >= 60 || night) && !reduce,
+        lab.visible &&
+          i >= 0 &&
+          s.players[i]?.seat % 5 === 3 &&
+          d === 3 &&
+          s.choices[2] === 1 &&
+          elapsed < 6 &&
+          !reduce,
       );
       if (seated && lab.visible && i >= 0 && seats[s.players[i].seat])
         seats[s.players[i].seat].position.z += (1 - u.sit) * 0.35;
@@ -513,11 +571,16 @@ export function office(
       if (car.position.x !== 4 + move) redraw = true;
       car.position.set(4 + move, 0.02, 10.6 - (avoid ? 4.5 * t * t : 0));
       car.rotation.y = avoid ? t * 0.43 : 0;
+      if (multiple)
+        for (const { twin } of fleet) {
+          twin.position.copy(car.position);
+          twin.rotation.copy(car.rotation);
+        }
       street.getObjectByName("ball")!.visible = mode === 1;
       street.getObjectByName("bag")!.visible = mode === 0;
       for (let j = 0; j < 3; j++) {
         const walker = street.getObjectByName("walker" + j)!;
-        walker.visible = mode === 5 || (mode >= 2 && j === 1);
+        walker.visible = mode >= 5 || (mode >= 2 && j === 1);
         walker.scale.setScalar(mode === 2 || mode === 4 ? 0.72 : 1);
       }
     } else {
@@ -546,10 +609,13 @@ export function office(
               ((k === 1 && ((t > 9.5 && t < 12) || (t > 37.5 && t < 40))) ||
                 (k === 2 && t > 23.5 && t < 26))
             ) {
-              comment =
-                s.submissions[u.seat] === undefined
-                  ? "Ich prüfe noch."
-                  : "Mein Wert · " + s.submissions[u.seat];
+              comment = [
+                "Beim Kind im Nebel?",
+                "Auch Lea zählt.",
+                "Was ist mit den anderen?",
+                "Gäste müssen es wissen.",
+                "Nur mit gutem Grund.",
+              ][d];
               angle = -0.77;
             }
             if (k < 3 && j === 0 && t > k * 14 + 3 && t < k * 14 + 16) {
@@ -563,10 +629,37 @@ export function office(
               seated = false;
               if (walk > 4) {
                 angle = Math.PI;
-                comment = v < 6.5 ? "Wie läuft der Test?" : "";
+                comment =
+                  v < 6.5
+                    ? [
+                        "Bremst er rechtzeitig?",
+                        "Wen schützt die Regel?",
+                        "Mehr Schutz für Geld?",
+                        "Melden wir das?",
+                        "Würdest du einsteigen?",
+                      ][d]
+                    : "";
               }
             }
           }
+        }
+        if (
+          lab.visible &&
+          !ending &&
+          p.type === "Arbeit" &&
+          u.bot &&
+          elapsed > 1 &&
+          elapsed < 5 &&
+          j === 0
+        ) {
+          if (d === 3 && k === 3 && s.choices[2])
+            comment = "Auftrag gesichert!";
+          if (d === 4 && k === 2)
+            comment = night
+              ? "Die ganze Nacht getestet …"
+              : s.incident === 3
+                ? "Keiner weiß vom Fehler."
+                : "Ist der Regen sicher?";
         }
         const inside = circle.indexOf(u.seat);
         if (meet) {
@@ -609,7 +702,7 @@ export function office(
           !!comment || !!(talk && talk[1] > Date.now()),
         );
       });
-      if (lab.visible && s.index >= 0) {
+      if (lab.visible && s.index >= 0 && !ending) {
         // In a class the two workshop technicians visit the engineering desks.
         // Leave the actual students in control of their avatars.
         if (p.type === "Arbeit" && !s.players.some((u) => u.bot)) {
@@ -667,24 +760,26 @@ export function office(
         const line =
           end < 35
             ? "Noch 30 Sekunden!"
-            : s.money < 16000
-              ? "Wir brauchen den Auftrag!"
-              : s.stress >= 60
-                ? "Das Team ist am Limit!"
-                : [
-                    "Wir brauchen die Bremse!",
-                    "Wer trägt das Risiko?",
-                    "15.000 € sichern Jobs!",
-                    "Müssen wir das melden?",
-                    "Lea wartet auf uns!",
-                  ][d];
+            : d === 3
+              ? "Kein Wort über den Fehler!"
+              : s.money < 16000
+                ? "Wir brauchen den Auftrag!"
+                : s.stress >= 60
+                  ? "Das Team ist am Limit!"
+                  : [
+                      "Wir brauchen die Bremse!",
+                      "Wer trägt das Risiko?",
+                      "15.000 € sichern Jobs!",
+                      "Müssen wir das melden?",
+                      "Lea wartet auf uns!",
+                    ][d];
         draw(
           -1,
           x,
           y,
           0,
           "#263e53",
-          q === 1 ? line : "Martin",
+          q === 1 ? line : s.money < 16000 ? "Bank am Telefon …" : "Martin",
           q === 1 ? Math.PI : 0.6,
           false,
           q === 1,

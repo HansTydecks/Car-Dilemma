@@ -205,7 +205,7 @@ export function guidance(
         : inner
           ? cast
             ? "Warte kurz auf das Ergebnis."
-            : "Wähle eine Option. Du hast eine Stimme."
+            : "Wähle zuerst eine Option, dann deinen Grund."
           : "Nur der Innenkreis stimmt ab. Wie hättest du entschieden?",
       inner && !cast,
     );

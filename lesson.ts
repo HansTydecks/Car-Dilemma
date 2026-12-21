@@ -41,15 +41,23 @@ export function badge(s: State, id: number) {
     tag(k) +
     "<h2>Hallo, " +
     (s.players.some((p) => p.bot) ? "Alex" : u.name) +
-    '!</h2><p>Ich bin Martin, dein Chef. Nach zwei Jahren Entwicklung reicht das Geld noch bis Freitag. Zwölf Jobs hängen an unserem Taxi.</p><div class="focus"><b>Dein Ziel</b><p>' +
+    '!</h2><p>Martin, dein Chef · „Bis Freitag muss unser Taxi fertig sein. Zwölf Jobs hängen daran.“</p><div class="focus"><b>Dein Ziel</b><p>' +
     goals[k][0] +
     ".</p><b>Deine Aufgabe</b><p>" +
     goals[k][1] +
-    "</p></div><p>" +
+    "</p></div><p><b>Dein Konflikt</b> · " +
+    [
+      "Darfst du für die Jobs ein Risiko verschweigen?",
+      "Wen darfst du gefährden, um andere zu retten?",
+      "Was sagst du, wenn die Kamera unsicher ist?",
+      "Ein Kunde will mehr Schutz für sein Geld. Darfst du das versprechen?",
+      "Wie viel Risiko kannst du zulassen?",
+    ][k] +
+    "</p><p>" +
     (team
       ? "Mit dir arbeiten " + team + "."
       : "Du vertrittst deinen Bereich. Hol dir Rat am Nachbartisch.") +
-    "</p><p><b>Als Erstes</b> prüfst du, wie dein Wert den Bremstest beeinflusst. Am Freitag entscheidet ihr, ob das Taxi fahren darf.</p>"
+    "</p><p><b>Zuerst</b> testest du die Bremse.</p>"
   );
 }
 export function measures(s: State) {
@@ -189,11 +197,15 @@ export function chapter(s: State, id: number, d: number) {
     "<p>" +
     tasks[k][0] +
     " · " +
-    goals[k][1] +
+    daily(k, d) +
     "</p>" +
     btn(
       "begin",
-      d === 1 || d === 2 ? "Beide Wege testen →" : "Zu meinem Auftrag →",
+      d === 2
+        ? "Vertrag testen →"
+        : d === 1
+          ? "Beide Wege testen →"
+          : "Zu meinem Auftrag →",
     ) +
     (d ? btn("yesterday", "Gestern erklärt", "text") : "")
   );
@@ -369,7 +381,7 @@ export function meetingFacts(s: State, d: number) {
   return [
     "",
     "100 Fahrten · geradeaus 120 erwartete Verletzungen, beim Ausweichen 60. Auch Lea zählt.",
-    "15.000 € sichern Löhne. Dafür soll das Taxi die Menschen draußen stärker gefährden.",
+    "15.000 € für Vorrang. Dann tragen drei Menschen draußen das Risiko.",
     "Die Kamera fällt bei Starkregen aus. Martin will trotzdem präsentieren.",
     "Ohne Auftrag fehlen Einnahmen. " +
       (s.incident === 3 ? "Der Regenfehler wurde verschwiegen." : ""),

@@ -13,6 +13,7 @@ import {
   phase,
   lines,
   objections,
+  motives,
   responses,
   type State,
 } from "./shared.ts";
@@ -38,16 +39,19 @@ const app = express(),
 app.disable("x-powered-by");
 app.get("/healthz", (_, res) => {
   db.prepare("SELECT code FROM rooms LIMIT 1").get();
-  res
-    .set("Cache-Control", "no-store")
-    .json({ ok: true, release: "chapters-1" });
+  res.set("Cache-Control", "no-store").json({ ok: true, release: "ethics-2" });
 });
 app.use(express.static("dist"));
 const db = new DatabaseSync(process.env.DB_FILE || "taxi.sqlite");
 db.exec(
   "PRAGMA secure_delete=ON; CREATE TABLE IF NOT EXISTS rooms(code TEXT PRIMARY KEY, data TEXT)",
 );
-type Room = { s: State; keys: string[]; created: number };
+type Room = {
+  s: State;
+  keys: string[];
+  reflections?: Record<number, { answered: number[]; changed: number }>;
+  created: number;
+};
 const rooms = new Map<string, Room>(),
   online = new Map<string, string>();
 for (const row of db.prepare("select data from rooms").all()) {
@@ -74,6 +78,17 @@ function sync(r: Room) {
     now: Date.now(),
     voted: Object.keys(votes).map(Number),
   });
+  const host = online.get(r.keys[0]);
+  if (host) {
+    const totals = Object.entries(r.reflections ?? {}).map(([day, entries]) => {
+      return {
+        day: Number(day),
+        total: entries.answered.length,
+        changed: entries.changed,
+      };
+    });
+    io.to(host).emit("reflectionTotals", totals);
+  }
 }
 function tick(r: Room) {
   const s = r.s;
@@ -388,6 +403,31 @@ io.on("connection", (socket) => {
       s.authors.push(id);
       s.notes.push(p.name + " · " + objections[v]);
       ok = true;
+    } else if (kind === "reflect" && p && Array.isArray(v)) {
+      const [d, changed] = v;
+      if (
+        Number.isInteger(d) &&
+        d >= 1 &&
+        d <= 4 &&
+        s.choices[d] !== undefined &&
+        typeof changed === "boolean"
+      ) {
+        const days = (r.reflections ??= {});
+        const answers = (days[d] ??= { answered: [], changed: 0 });
+        if (!answers.answered.includes(id)) {
+          answers.answered.push(id);
+          answers.changed += Number(changed);
+          ok = true;
+        }
+      }
+    } else if (kind === "vote") {
+      // Validate the reason category, but keep only the secret ballot.
+      ok =
+        Array.isArray(v) &&
+        v[0] === s.index &&
+        Number.isInteger(v[2]) &&
+        !!motives[v[2]] &&
+        act(s, id, kind, v[1]);
     } else ok = act(s, id, kind, v);
     if (ok) sync(r);
     if (typeof cb === "function") cb(ok);

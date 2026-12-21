@@ -380,8 +380,7 @@ export function laboratory(root: Parent) {
       box(bay, -3 + i * 0.5, 0.1, d * 2.18, 0.24, 0.02, 0.33, gold).rotation.y =
         0.4;
   }
-  const car = taxi(bay);
-  car.position.y = 0.39;
+
   bake(g);
   return g;
 }
@@ -391,7 +390,7 @@ export function boardroom(root: Parent) {
   for (let j = 0; j < 11; j++)
     box(g, 3 + j * 0.58, 2.4, 1.55, 0.27, 4.52, 0.25, oak);
   box(g, 14.4, 2.96, 1.69, 8.9, 3.23, 0.28, ink, 0.14);
-  sign(g, "VIA   /   FORUM", 14.4, 3.04, 1.86, 7, 1.52);
+
   box(g, 14.4, 2.14, 1.89, 6, 0.06, 0.1, "#69e7cd");
   cyl(g, 12, 0.04, 9.5, 7.32, 0.04, "#236468", 64);
   cyl(g, 12, 0.07, 9.5, 6.97, 0.03, "#39817e", 64);
@@ -499,22 +498,32 @@ export function person(g: Parent, i: number, look: number, color: string) {
       clock = 0,
       talk = false,
       work = false,
+      tired = false,
+      cheer = false,
     ) {
       body.position.y = walk * Math.abs(Math.sin(step)) * 0.07 + 0.15 * sit;
       head.rotation.y = 0.17 * Math.sin(clock * 1.6);
-      head.rotation.x = talk ? 0.12 * Math.sin(clock * 5) : work ? 0.11 : 0;
-      body.rotation.x = work ? 0.055 * Math.cos(clock * 1.2) : 0;
+      head.rotation.x = tired
+        ? 0.38 + 0.1 * Math.sin(clock * 1.1)
+        : talk
+          ? 0.12 * Math.sin(clock * 5)
+          : work
+            ? 0.11
+            : 0;
+      body.rotation.x = tired ? 0.19 : work ? 0.055 * Math.cos(clock * 1.2) : 0;
       limbs.forEach(
         (limb, j) =>
           (limb.rotation.x =
             Math.sin(step) * walk * (j === 0 || j === 3 ? 1 : -1) * 0.63 -
             (j % 2 === 0
               ? sit * 1.35
-              : talk && j === 1
-                ? 1.55 + 0.33 * Math.sin(clock * 6)
-                : work
-                  ? sit * (1.37 + 0.13 * Math.sin(clock * 11 + j))
-                  : sit * 0.47)),
+              : cheer
+                ? 2.64 + 0.29 * Math.sin(clock * 6)
+                : talk && j === 1
+                  ? 1.55 + 0.33 * Math.sin(clock * 6)
+                  : work
+                    ? sit * (1.37 + 0.13 * Math.sin(clock * 11 + j))
+                    : sit * 0.47)),
       );
     },
   };
@@ -557,4 +566,16 @@ export function upgrade(root: Parent) {
   cyl(scanner, 0.68, 2.805, 0, 0.26, 0.12, "#172e46");
   cyl(scanner, 0.68, 2.9, 0, 0.18, 0.07, "#62eada");
   return { rig, lights, scanner, stripe };
+}
+
+export function nightShift(root: Parent) {
+  const set = group(root);
+  for (const [x, z] of desks.slice(0, 5)) {
+    for (const delta of [-2.4, 2.4]) {
+      cyl(set, x + delta, 1.52, z + 0.56, 0.12, 0.32, white);
+      cyl(set, x + delta, 1.69, z + 0.56, 0.105, 0.02, oak);
+    }
+  }
+  bake(set);
+  return set;
 }

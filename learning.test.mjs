@@ -50,6 +50,21 @@ try {
         await click("runRule");
         await p.waitForSelector("#resultRule p");
         await read();
+        if (day === 2) {
+          await click("effects");
+          await click("effect0");
+          await read();
+        } else {
+          await click("kant");
+          await click("maxRule0");
+          await click("maxGoal2");
+          await click("maxView2");
+          await read();
+          await shot("fleet");
+          await click("maxAll1");
+          await click("maxRights0");
+          await read();
+        }
         await click("continueLab");
       } else {
         await read();
@@ -71,6 +86,10 @@ try {
       }
       await p.locator("[data-a^=submit]").click();
       await p.waitForSelector(".teamValues");
+      if (day > 1) {
+        await click("first1");
+        if (day === 4) await click("initialReason1");
+      }
       await read();
       if (day === 1) {
         await click("map");
@@ -81,14 +100,34 @@ try {
     } else if (status.includes("Positionen") && day === 2)
       await shot("meeting");
     else if (status.includes("Abstimmung")) {
-      if (await p.locator("[data-a=vote1]").count()) await click("vote1");
+      if (await p.locator("[data-a=vote1]").count()) {
+        await click("vote1");
+        await click("reason1");
+        await p.waitForSelector("dialog", { state: "hidden" });
+      }
+    } else if (status.includes("Ergebnis")) {
+      if (day === 3) {
+        await click("changed");
+        await click("cause0");
+      } else await click("same");
+      await p.waitForSelector("[data-a=same]", { state: "detached" });
+      await read();
     } else if (status.includes("Drei Monate")) {
+      await click("reviews");
+      await click("review2");
+      await read("dialog");
+      await shot("review");
+      await click("close");
       await click("news");
       await click("why2");
       await read("dialog");
       await click("close");
     } else if (status.includes("Reflexion")) {
       await shot("judgment");
+      assert.equal(await p.locator("#metrics").isVisible(), false);
+      await click("ride2");
+      await p.fill("#q1", "Ich möchte, dass alle Gäste die Wahrheit erfahren.");
+      await click("close");
       await click("helpEthics");
       await click("rule");
       assert.match(await p.locator("#why").innerText(), /Versuche/);
@@ -98,6 +137,7 @@ try {
       await click("continueEthics");
       await p.locator("dialog [data-a=sheet]").click();
       await read("dialog");
+      assert.match(await p.inputValue("#q1"), /Wahrheit/);
       await click("close");
     }
     await click("skip");

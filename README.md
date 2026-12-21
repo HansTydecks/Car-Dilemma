@@ -40,23 +40,27 @@ Die 3D-Räume nutzen Three.js mit WebGL 2. Ohne WebGL 2 zeichnet eine einfachere
 
 ## Ablauf und Lernziel
 
-Die Lernenden beurteilen denselben Konflikt aus zwei Perspektiven und begründen ihr eigenes Urteil. Am Montag lernen alle ihre Abteilung, deren Interesse und die beiden Teammitglieder kennen. Jeder Arbeitstag beginnt mit einem kurzen Briefing. „Mein Auftrag“ öffnet die aktuelle Aufgabe. Nach dem Test folgen der Vergleich der drei Werte und ein Gespräch im Team. Es gibt je 150 Sekunden Teamzeit einschließlich Briefing. Je Abteilung zählt der mittlere von drei Werten. Bei Lücken greift der erste vorhandene Test in der Reihenfolge Bearbeiten, Prüfen, Vertreten. Ohne Test bleibt der letzte Wert erhalten.
+Die Lernenden beurteilen denselben Konflikt aus zwei Perspektiven und begründen ihr eigenes Urteil. Zu Beginn lernt jede Person die Ziele ihrer Abteilung und ihren Konflikt kennen. Nach dem Python-Test zählt bei drei Beiträgen der mittlere Wert, bei zwei das gerundete Mittel und bei einem der Einzelwert. Ohne Test bleibt der letzte Wert erhalten.
 
 | Zeit | Phase | Gesprächsimpuls |
 |---|---|---|
 | 0–2 | Beitritt | Wer sitzt später im Taxi, wer bleibt draußen? |
-| 2–4 | Dienstausweis | Welches Ziel verfolgst du? Wenn alle bereit sind, startet Montag früher. |
-| 4–7 | Montag | Was passiert, wenn hinter dem Ball ein Kind läuft? |
-| 7–12 | Dienstag | Was zählt außer der erwarteten Zahl Verletzter noch zum Wohl aller? |
-| 12–17 | Mittwoch | Können alle wollen, dass zahlende Gäste bevorzugt werden? |
-| 17–20 | Donnerstag | Wessen Risiko erhöht sich, wenn ein Messfehler verschwiegen wird? |
-| 20–24 | Freitag | Darf eine Firma andere für die eigenen Arbeitsplätze gefährden? |
-| 24–26 | Epilog | Welche eurer Entscheidungen erklärt den Vorfall? |
-| 26–30 | Reflexion | Wo führen verschiedene Begründungen zum gleichen Urteil? |
+| 2–3 | Dienstausweis | Welches Ziel verfolgst du? Wenn alle bereit sind, startet Montag früher. |
+| 3–6 | Montag | Was passiert, wenn hinter dem Ball ein Kind läuft? |
+| 6–11 | Dienstag | Was zählt außer der erwarteten Zahl Verletzter noch zum Wohl aller? |
+| 11–17 | Mittwoch | Können alle wollen, dass zahlende Gäste bevorzugt werden? |
+| 17–21 | Donnerstag | Wessen Risiko erhöht sich, wenn ein Messfehler verschwiegen wird? |
+| 21–25 | Freitag | Darf eine Firma andere für die eigenen Arbeitsplätze gefährden? |
+| 25–27 | Epilog | Welche eurer Entscheidungen erklärt den Vorfall? |
+| 27–30 | Reflexion | Wo führen verschiedene Begründungen zum gleichen Urteil? |
 
-Pro Kapitel den Auftrag lesen, einen Wert im Python-Beispiel ändern, testen und einen Vorschlag abgeben. Ein Klick auf einen anderen Tisch zeigt den dortigen Auftrag. Die Experimente am Dienstag und Mittwoch dienen der Vorbereitung auf das Gespräch. Die gemeinsame Regel entsteht durch die Abstimmung. Am Donnerstag entscheidet der Dienstagskreis nach 30 Sekunden Krisengespräch und 20 Sekunden Abstimmung. 10 Sekunden lang bleibt der Beschluss stehen.
+Pro Kapitel den Auftrag lesen, einen Wert im Python-Beispiel ändern, testen und einen Vorschlag abgeben. Ein Klick auf einen anderen Tisch zeigt den dortigen Auftrag. Die Experimente am Dienstag und Mittwoch dienen der Vorbereitung auf das Gespräch. Die gemeinsame Regel entsteht durch die Abstimmung. Am Donnerstag entscheidet der Dienstagskreis nach 60 Sekunden Krisengespräch und 30 Sekunden Abstimmung. 30 Sekunden lang bleibt der Beschluss stehen.
 
-Dienstag, Mittwoch und Freitag wechselt der Innenkreis. Zu zweit entscheiden beide, bei 3 bis 15 Lernenden entscheiden je nach Gruppengröße zwei bis fünf. Jede Person kommt mindestens einmal in den Innenkreis. Unbesetzte Abteilungen behalten ihre Standardwerte. Die Zahl der Tests wird auf die tatsächliche Gruppengröße umgerechnet. 20 Sekunden sammeln, je 15 Sekunden Position beziehen, 60 Sekunden diskutieren, 15 Sekunden verdeckt abstimmen, 10 Sekunden Ergebnis ansehen. Im Außenkreis Einwände senden und den Gastplatz für 20 Sekunden beantragen. Der Gast stimmt nicht mit ab. Bei Gleichstand bleibt die bisherige Regel bestehen oder die Freigabe entfällt.
+Dienstag, Mittwoch und Freitag wechselt der Innenkreis. Zu zweit entscheiden beide, bei 3 bis 15 Lernenden entscheiden je nach Gruppengröße zwei bis fünf. Jede Person kommt mindestens einmal in den Innenkreis. Unbesetzte Abteilungen behalten ihre Standardwerte. Die Zahl der Tests wird auf die tatsächliche Gruppengröße umgerechnet. 15 Sekunden sammeln, je 15 Sekunden Position beziehen, 60 Sekunden diskutieren, 20 Sekunden verdeckt mit Begründung abstimmen, 25 Sekunden für Ergebnis und Meinungswechsel. Im Außenkreis Einwände senden und den Gastplatz für 20 Sekunden beantragen. Der Gast stimmt nicht mit ab. Bei Gleichstand bleibt die bisherige Regel bestehen oder die Freigabe entfällt.
+
+Vor dem Gespräch halten alle ihre erste Position privat fest. Die Abstimmung wird erst mit der Auswahl eines Grundes gültig. Der Server prüft die Kategorie und speichert nur die Stimme. Persönliche Texte, Maximen und Gründe bleiben im Tab. Nach dem Gespräch zählt der Server je Tag die gemeldeten Meinungswechsel. Er merkt sich, wer bereits geantwortet hat. Die Lehrkraft sieht unter „Meinungswechsel“ nur die Summen. Bei kleinen Gruppen können Rückschlüsse möglich sein. Fehlende Antworten zählen nicht als Zustimmung.
+
+Dienstag geht es um das Wohlergehen aller, auch um Schwere und spätere Folgen. Mittwoch setzt jede Person eine Maxime aus Situation, Handlung und Ziel zusammen. Der Rollenwechsel bereitet die Frage vor, ob sich diese Regel als allgemeines Gesetz wollen lässt. Donnerstag können Pflicht und Angst zur gleichen Handlung führen. Am Freitag gibt es keine moralische Punktzahl. Im Epilog lassen sich alle vier Beschlüsse aus beiden Blickwinkeln prüfen. Das Arbeitsblatt fragt nach dem persönlichen Urteil.
 
 Die angezeigte Sicherheit ist ein fiktiver Prüfwert. Kosten, Risiken und Fahrzeugreaktionen sind bewusst vereinfacht. Die Folgen eines Manövers sind keine realen Unfallprognosen. Finanzielle Erfolge sagen nichts über die moralische Qualität eines Urteils aus.
 

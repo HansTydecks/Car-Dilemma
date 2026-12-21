@@ -326,8 +326,8 @@ export function scenario(
     (premium ? "Wer sitzt im Taxi?" : "Wem droht Gefahr?") +
     "</h2><p>" +
     (premium
-      ? "Der Investor verlangt Vorrang für zahlende Fahrgäste. Wechsle zwischen Fahrgast und Fußgänger."
-      : "Drei Menschen stehen vor dem Taxi. Beim Ausweichen ist nur Lea gefährdet. Verändere die Risiken.") +
+      ? "Der Investor verlangt Vorrang für zahlende Fahrgäste. Teste den Vertrag."
+      : "Drei Menschen oder Lea? Verändere das Risiko und teste beide Wege.") +
     "</p>" +
     '<div class="snippet"><code>' +
     (premium
@@ -351,7 +351,9 @@ export function scenario(
     '<div class="focus" id="calc"></div>' +
     btn("runRule", "▶ Regel in Python prüfen") +
     '<div id="resultRule"></div>' +
-    btn("continueLab", "Weiter zu meinem Wert →", "wide light");
+    (premium
+      ? btn("kant", "Meine Regel bauen →", "wide light")
+      : btn("effects", "Weitere Folgen prüfen →", "wide light"));
   const inputs = Array.from(el.querySelectorAll("input")),
     calc = el.querySelector<HTMLElement>("#calc")!,
     res = el.querySelector<HTMLElement>("#resultRule")!;
@@ -366,11 +368,25 @@ export function scenario(
       ? inputs[0].checked
         ? "Mit Vertrag hat der Gast Vorrang."
         : "Ohne Bezahlung gilt die bisherige Regel."
-      : "Je 100 Fahrten erwarten wir geradeaus " +
-        +inputs[0].value * 3 +
-        " Verletzungen und beim Ausweichen " +
-        inputs[1].value +
-        ".";
+      : "";
+    if (!premium)
+      calc.innerHTML =
+        '<small>Erwartete Verletzungen bei 100 Fahrten</small><div class="paths">' +
+        ["Geradeaus", "Ausweichen"]
+          .map((name, i) => {
+            const value = Number(inputs[i].value) * (i ? 1 : 3);
+            return (
+              "<div>" +
+              name +
+              "<b>" +
+              value +
+              '</b><meter min="0" max="300" value="' +
+              value +
+              '"></meter></div>'
+            );
+          })
+          .join("") +
+        "</div>";
   }
   el.oninput = change;
   change();
@@ -390,7 +406,7 @@ export function scenario(
               : [+inputs[0].value * 3, +inputs[1].value],
           ],
         );
-        if (turn !== revision || !el.isConnected) return;
+        if (turn !== revision || !res.isConnected) return;
         const walk = el.querySelector("select")?.selectedIndex === 1;
         const swerve = premium ? !yes && minimize : yes;
         res.innerHTML =
@@ -412,6 +428,7 @@ export function scenario(
             : "Im Meeting gelten wieder 40 % für jede der drei Personen und 60 % für Lea.") +
           " </p>";
         drive(5, false, swerve);
+        res.scrollIntoView({ block: "nearest" });
       } catch {
         res.textContent = "Bitte erneut prüfen.";
       }

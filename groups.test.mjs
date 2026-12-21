@@ -106,10 +106,18 @@ try {
   assert(await mod("floor", 1));
   assert.equal(host.current.floorId, 1);
   assert(await mod("next"));
-  assert(await a.act("vote", 1));
-  assert(await b.act("vote", 0));
+  assert.equal(await a.act("vote", 1), false);
+  assert.equal(await a.act("vote", [host.current.index, 1, 99]), false);
+  assert(await a.act("vote", [host.current.index, 1, 0]));
+  assert(await b.act("vote", [host.current.index, 0, 1]));
   assert(await mod("next"));
   assert.match(host.current.history.at(-1).text, /1 zu 1/);
+  const aggregate = once(host, "reflectionTotals");
+  assert(await a.act("reflect", [1, true]));
+  assert.deepEqual((await aggregate)[0], [{ day: 1, total: 1, changed: 1 }]);
+  assert.equal(await a.act("reflect", [1, false]), false);
+  assert.equal(await a.act("reflect", [4, true]), false);
+  assert.equal(b.current.reflections, undefined);
   console.log(
     "PASS 2–15 learners, council rotation, speaker timing, teacher controls, two-player votes and dropped lobby connection",
   );

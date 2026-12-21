@@ -90,7 +90,16 @@ export const lines = [
   "Der Test ist fertig.",
   "Kommt zur Besprechung!",
 ];
+export const motives = [
+  "Ich will möglichst wenig Schaden.",
+  "Alle haben ein Recht auf ehrliche Infos.",
+  "Ich will meinen Job behalten.",
+  "Mein Chef verlangt es.",
+  "Ich habe Angst vor Strafe.",
+  "Die Regel soll für alle fair sein.",
+];
 export const objections = [
+  "Wen haben wir vergessen?",
   "Wer trägt das Risiko?",
   "Uns fehlt ein Test.",
   "Gilt diese Regel für alle?",
@@ -105,14 +114,14 @@ export const job = (seat: number, d: number) =>
 export const inside = (seat: number, d: number) =>
   seat >= 0 && Math.floor(seat / 5) === rotation[d];
 export type Phase = { day: number; type: string; seconds: number };
-export const phases: Phase[] = [{ day: 0, type: "Einführung", seconds: 120 }];
-for (const [day, seconds] of [180, 120, 120, 120, 60].entries()) {
+export const phases: Phase[] = [{ day: 0, type: "Einführung", seconds: 60 }];
+for (const [day, seconds] of [180, 105, 165, 120, 45].entries()) {
   phases.push({ day, type: "Arbeit", seconds });
   if (day === 3) {
     phases.push(
-      { day, type: "Diskussion", seconds: 30 },
-      { day, type: "Abstimmung", seconds: 20 },
-      { day, type: "Ergebnis", seconds: 10 },
+      { day, type: "Diskussion", seconds: 60 },
+      { day, type: "Abstimmung", seconds: 30 },
+      { day, type: "Ergebnis", seconds: 30 },
     );
     continue;
   }
@@ -124,11 +133,11 @@ for (const [day, seconds] of [180, 120, 120, 120, 60].entries()) {
       "Abstimmung",
       "Ergebnis",
     ].entries())
-      phases.push({ day, type, seconds: [20, 75, 60, 15, 10][i] });
+      phases.push({ day, type, seconds: [15, 75, 60, 20, 25][i] });
 }
 phases.push(
   { day: 4, type: "Drei Monate später", seconds: 120 },
-  { day: 4, type: "Reflexion", seconds: 240 },
+  { day: 4, type: "Reflexion", seconds: 180 },
   { day: 4, type: "Abschluss", seconds: 0 },
 );
 export const lobby = { day: 0, type: "Lobby", seconds: 180 };
@@ -198,8 +207,8 @@ export function limits(s: State) {
     barriers.push("Sicherheit " + s.safety + " % unter " + s.params[4] + " %");
   return barriers;
 }
-export function options(s: State) {
-  switch (phase(s.index).day) {
+export function options(s: State, day = phase(s.index).day) {
+  switch (day) {
     case 1:
       return ["Geradeaus bremsen", "Geringeren erwarteten Schaden wählen"];
     case 2:

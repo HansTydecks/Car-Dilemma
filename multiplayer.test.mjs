@@ -124,9 +124,13 @@ try {
     assert.equal(teacher.current.floorId, outer[0].login.id);
     await jump(d, "Abstimmung");
     for (const u of users)
-      assert.equal(await u.act("vote", 1), inside(seats[u.login.id], d));
+      assert.equal(
+        await u.act("vote", [u.current.index, 1, 0]),
+        inside(seats[u.login.id], d),
+      );
     assert.equal(await users[0].act("vote", 0), false);
     assert.equal(teacher.current.votes, undefined);
+    assert.equal(teacher.current.reflections, undefined);
     const state = await jump(d, "Ergebnis");
     assert.match(state.history.at(-1).text, /5 zu 0/);
   }

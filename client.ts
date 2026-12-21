@@ -1,4 +1,17 @@
 import {
+  after,
+  first,
+  memo,
+  changes,
+  departure,
+  kantStep,
+  review,
+  reasons,
+  maxim,
+  short,
+} from "./reflection";
+import { motives } from "./shared.ts";
+import {
   badge,
   measures,
   metricInfo,
@@ -180,6 +193,7 @@ function message(text: string) {
   setTimeout(() => el.remove(), 3500);
 }
 function close() {
+  delete dialog.dataset.recall;
   dialog.close();
   dialog.innerHTML = "";
 }
@@ -278,6 +292,25 @@ socket.on("bubble", (i, m) => {
   world?.bubble(i, m);
   message(s.players[i].name + " · " + m);
 });
+let totals = "";
+socket.on(
+  "reflectionTotals",
+  (rows: { day: number; total: number; changed: number }[]) => {
+    totals = rows
+      .map(
+        ({ day, total, changed }) =>
+          "<p>" +
+          days[day] +
+          " · " +
+          changed +
+          " von " +
+          total +
+          " Antworten geändert</p>",
+      )
+      .join("");
+    if ($("#totals")) $("#totals").innerHTML = totals;
+  },
+);
 socket.on("state", (state) => {
   const lastMessage = s?.messages.at(-1);
   s = state;
@@ -393,6 +426,10 @@ function render() {
   $("#status").innerHTML =
     `<b>${demo ? "Demo" : "Raum " + s.code}</b> · ${s.index < 0 ? "Lobby" : days[p.day] + " / " + (p.type === "Arbeit" ? "Teamzeit" : p.type)} <strong id="clock"></strong>${demo && s.end ? btn("skip", "Weiter →", "light") : ""}`;
   $("#metrics").innerHTML = s.index < 0 ? "<b>Empfang</b>" : measures(s);
+  const finish = ["Reflexion", "Abschluss"].includes(p.type);
+  $("#metrics").hidden = finish;
+  $("#tools").hidden = finish;
+  $(".game").classList.toggle("endShift", finish);
   if (editing && $("#experiment")) {
     clock();
     return;
@@ -474,14 +511,13 @@ function panel() {
           '</p><div class="focus">' +
           s.news[4] +
           "</div>" +
-          btn("news", "Warum ist das passiert?", "wide") +
+          btn("reviews", "Zwei Sichtweisen vergleichen →") +
+          btn("news", "Alle Folgen", "wide light") +
           btn("report", "Fahrzeugbericht", "wide light")
-        : "<small>Dein Urteil</small><h2>Würdest du wieder so entscheiden?</h2><p>" +
-          verdict(s, 2) +
-          "</p><p>Erkläre erst die Folgen für alle. Prüfe dann, ob du die Regel für jede Firma wollen kannst.</p>" +
-          btn("sheet", "Mein Urteil festhalten", "wide") +
-          btn("news", "Folgen nachlesen", "wide light") +
-          btn("helpEthics", "Hilfe · Gründe zuordnen", "text");
+        : me
+          ? departure(s)
+          : "<h2>Schichtende</h2><p>Jetzt urteilen alle ohne ihre Rolle. Lasst zwei verschiedene Gründe für dieselbe Entscheidung vorlesen.</p>" +
+            btn("sheet", "Arbeitsblatt");
   } else if (p.type === "Arbeit") {
     if (!me)
       html =
@@ -503,7 +539,10 @@ function panel() {
         btn("report", "Fahrzeugbericht", "light wide");
     else if (sessionStorage.getItem("brief-" + s.code + "-" + d) !== "1")
       html = chapter(s, id, d);
-    else html = workActions(s, id, d);
+    else
+      html =
+        (d && s.submissions[seat] !== undefined ? first(s, d) : "") +
+        workActions(s, id, d);
   } else {
     const optionsNow = options(s),
       cast = s.voted.includes(seat),
@@ -524,17 +563,20 @@ function panel() {
       headlines[d] +
       "</h2>";
     if (p.type !== "Ergebnis") {
-      html += "<b>" + prompts[d] + "</b><p>" + meetingFacts(s, d) + "</p>";
-      if (p.type === "Versammlung")
-        html +=
-          '<p class="reason">Sprecht jetzt laut. Nur diese Personen stimmen ab · ' +
-          circle
-            .map((seat) => s.players.find((u) => u.seat === seat)?.name)
-            .join(", ") +
-          ".</p>";
-      if (d === 3)
+      html +=
+        "<b>" +
+        prompts[d] +
+        "</b>" +
+        (poll ? "" : "<p>" + meetingFacts(s, d) + "</p>");
+      if (
+        me &&
+        (p.type === "Versammlung" || (d === 3 && p.type === "Diskussion")) &&
+        memo(s, d, "first") < 0
+      )
+        html += first(s, d);
+      if (d === 3 && !poll)
         html += btn("rain", "Kosten und Risiken vergleichen", "wide light");
-      if (d === 4)
+      if (d === 4 && !poll)
         html +=
           '<p class="limit">' +
           (limits(s).join(" · ") || "Alle gemeldeten Prüfgrenzen erreicht.") +
@@ -543,33 +585,22 @@ function panel() {
       if (s.focusNote >= 0)
         html += '<p class="reason">' + s.notes[s.focusNote] + "</p>";
     }
-    if (p.type === "Versammlung" || p.type === "Diskussion") {
-      const value = me ? s.submissions[seat] : undefined;
-      html +=
-        '<div class="summary"><b>Euer Test</b> · ' +
-        s.tests.filter(Boolean).length +
-        "/5 bestanden · Bremsgrenze " +
-        s.params[1] +
-        (value === undefined
-          ? ""
-          : "<br>Dein Vorschlag · " +
-            value +
-            units[k] +
-            " · übernommen für den Bereich · " +
-            s.params[k] +
-            units[k]) +
-        "</div>";
-    }
     html += guidance(s, id, elapsed());
-    if (p.type === "Ergebnis")
+    if (p.type === "Ergebnis") {
       html +=
         "<p>" +
         verdict(s, d) +
         "</p>" +
-        (d === 1 || d === 2
-          ? '<div class="focus">' + lesson(s, d) + "</div>"
+        (me ? after(s, d) : "") +
+        (d < 3
+          ? "<details><summary>" +
+            (d === 1 ? "Utilitarismus" : "Kant") +
+            " nachlesen</summary>" +
+            lesson(s, d) +
+            "</details>"
           : "") +
         btn("why" + d, "Folgen ansehen", "text");
+    }
     if (p.type === "Positionen") html += '<b id="speech"></b>';
     if (
       p.type === "Diskussion" &&
@@ -586,7 +617,7 @@ function panel() {
             : '<p class="muted">' + t + " · gesperrt</p>",
         )
         .join("");
-    else if (!poll && p.type !== "Ergebnis" && d !== 3)
+    else if (!me && !poll && p.type !== "Ergebnis" && d !== 3)
       html +=
         '<div class="alternatives">' +
         optionsNow.map((t) => "<div>" + t + "</div>").join("") +
@@ -608,6 +639,8 @@ function panel() {
         .reverse()
         .map((t) => '<p class="reason">' + t + "</p>")
         .join("");
+    if (poll && d === 4 && limits(s).length)
+      html += '<p class="muted">' + limits(s).join(" · ") + "</p>";
     if (poll)
       html += "<p>" + s.voted.length + " von " + circle.length + " Stimmen</p>";
     if (p.type !== "Ergebnis" && !voting)
@@ -649,6 +682,15 @@ function panel() {
       "</section>" +
       html;
   }
+  if (!me && s.index >= 0)
+    html +=
+      '<details id="counts" ' +
+      ($("#counts")?.hasAttribute("open") ? "open" : "") +
+      '><summary>Meinungswechsel · anonym</summary><div id="totals">' +
+      totals +
+      "</div></details>";
+  if (me && s.news.length && p.type === "Drei Monate später")
+    html += btn("catchUp", "Meinungswechsel nachtragen", "text");
   $("aside").innerHTML = html;
   $("#tools").classList.toggle(
     "meeting",
@@ -728,12 +770,12 @@ function drive(i: number, stop: boolean, swerve = false) {
   const el = $("#drive");
   if (!el) return;
   clearTimeout(driveTimer);
-  el.hidden = false;
+  el.hidden = i === 6;
   el.innerHTML =
     "<small>Prüfstand · " +
     (hazards[i] || "Unfallregel") +
     "</small><br><b>" +
-    (i === 5
+    (i >= 5
       ? swerve
         ? "Das Taxi weicht aus. Lea trägt das Risiko."
         : "Drei Menschen bleiben gefährdet."
@@ -793,6 +835,7 @@ function sendSignal(to: number, kind: number) {
   );
 }
 function sheet() {
+  const ride = memo(s, 4, "ride");
   modal(
     "Dilemma-Taxi · Mein Urteil",
     "<p>" +
@@ -801,12 +844,26 @@ function sheet() {
         .map((l) => days[l.day] + " · " + l.text)
         .join("<br>") +
       "</p>" +
+      (maxim(s) ? "<p>Meine Regel · " + maxim(s) + "</p>" : "") +
+      (memo(s, 3, "motive") >= 0
+        ? "<p>Mein Donnerstag · " +
+          options(s, 3)[
+            memo(s, 3, "ballot") >= 0
+              ? memo(s, 3, "ballot")
+              : memo(s, 3, "first")
+          ] +
+          " · " +
+          motives[memo(s, 3, "motive")] +
+          "</p>"
+        : "") +
+      "<p>Würdest du einsteigen? " +
+      (["Ja", "Nein", "Nur unter Bedingungen"][ride] ??
+        "____________________") +
+      "</p>" +
       [
-        "1. Meine Rolle · Wen wollte ich schützen?",
-        "2. Warum hat unser Team so über den Vertrag entschieden?",
-        "3a. Utilitarismus · Wer gewinnt, wer trägt das Risiko? Insgesamt …",
-        "3b. Kant · Könnte ich wollen, dass jedes Taxi so handelt? Warum?",
-        "4. Heute würde ich …, weil …",
+        "1. Aus utilitaristischer Sicht würde ich … Die Folgen für alle sind …",
+        "2. Aus Kants Sicht würde ich … Als Regel für alle …",
+        "3. Ich persönlich finde …, weil …",
       ]
         .map(
           (q, i) =>
@@ -831,6 +888,172 @@ document.addEventListener("click", (e) => {
   if (!a) return;
   e.preventDefault();
   const num = Number(a.match(/\d+$/)?.[0]);
+  const day = s ? phase(s.index).day : 0;
+  const action = a.replace(/\d+$/, "");
+  function step(n: number) {
+    if (n === 2)
+      drive(6, false, memo(s, 2, "rule") === 1 && s.choices[1] === 1);
+    $("#experiment").oninput = null;
+    $("#experiment").innerHTML = kantStep(s, n);
+    $("aside").scrollTop = 0;
+  }
+  if (action === "effects") {
+    $("#experiment").oninput = null;
+    $("#experiment").innerHTML =
+      "<small>Dienstag · Was fehlt in der Rechnung?</small><h2>Was zählt noch?</h2><p>Wähle eine Folge. Prüfe, ob sie dein Urteil ändert.</p>" +
+      ["Schwere der Verletzung", "Angst und Vertrauen", "Langfristige Folgen"]
+        .map((v, i) => btn("effect" + i, v, "light wide"))
+        .join("") +
+      '<div id="impact"></div>' +
+      btn("scenario", "Risiko erneut testen", "text");
+    $("aside").scrollTop = 0;
+    return;
+  }
+  if (action === "effect") {
+    memo(s, 1, "impact", num);
+    $("#impact").innerHTML =
+      '<div class="focus">' +
+      [
+        "Was, wenn Lea schwer verletzt würde, die anderen nur leicht?",
+        "Was passiert, wenn niemand mehr dem Taxi vertraut?",
+        "Was bedeutet ein Unfall für die Familien und ihre Zukunft?",
+      ][num] +
+      "</div><p><b>Utilitarismus</b> · Welche Wahl bringt insgesamt die besten Folgen? Jeder Mensch zählt gleich.</p>" +
+      btn("continueLab", "Jetzt meinen Wert testen →");
+    return;
+  }
+  if (action === "maxBack") {
+    step(num);
+    return;
+  }
+  if (action === "kant") {
+    step(0);
+    return;
+  }
+  if (
+    ["maxRule", "maxGoal", "maxView", "maxAll", "maxRights"].includes(action)
+  ) {
+    const index = [
+      "maxRule",
+      "maxGoal",
+      "maxView",
+      "maxAll",
+      "maxRights",
+    ].indexOf(action);
+    memo(s, 2, ["rule", "goal", "view", "all", "rights"][index], num);
+    step([1, 2, 2, 3, 4][index]);
+
+    return;
+  }
+  if (action === "first" || action === "rethink") {
+    memo(s, day, "first", action === "first" ? num : -1);
+    if (day === 3 && action === "first")
+      modal(
+        "Warum würdest du so handeln?",
+        "<p>" + options(s)[num] + "</p>" + reasons("initialReason"),
+      );
+    back();
+    return;
+  }
+  if (action === "initialReason") {
+    memo(s, 3, "motive", num);
+    close();
+    message("Dein Grund bleibt auf diesem Gerät.");
+    return;
+  }
+  if (action === "vote") {
+    modal(
+      "Warum?",
+      '<div class="focus">' + options(s)[num] + "</div>" + reasons("reason"),
+    );
+    dialog.dataset.ballot = String(num);
+    return;
+  }
+  if (action === "reason") {
+    const index = s.index;
+    socket.emit(
+      "action",
+      "vote",
+      [index, Number(dialog.dataset.ballot), num],
+      (ok: boolean) => {
+        if (ok) {
+          memo(s, day, "motive", num);
+          memo(s, day, "ballot", Number(dialog.dataset.ballot));
+        }
+        if (s.index === index) {
+          close();
+          message(ok ? "Stimme gespeichert." : "Abstimmung geschlossen.");
+        }
+      },
+    );
+    return;
+  }
+  if (action === "catchUp") {
+    modal(
+      "Hat sich deine Meinung geändert?",
+      [1, 2, 3, 4]
+        .map((d) =>
+          btn(
+            "recall" + d,
+            days[d] +
+              " · " +
+              short[d] +
+              (memo(s, d, "changed") >= 0 ? " ✓" : ""),
+            "light wide",
+          ),
+        )
+        .join(""),
+    );
+    return;
+  }
+  if (action === "recall") {
+    modal(days[num], "<p>" + verdict(s, num) + "</p>" + after(s, num));
+    dialog.dataset.recall = String(num);
+    return;
+  }
+  const reflectDay =
+    dialog.open && dialog.dataset.recall ? Number(dialog.dataset.recall) : day;
+  if (action === "changed") {
+    modal(
+      "Was hat dich überzeugt?",
+      changes.map((v, i) => btn("cause" + i, v, "light wide")).join(""),
+    );
+    dialog.dataset.recall = String(reflectDay);
+    return;
+  }
+  if (action === "same" || action === "cause") {
+    const changed = action === "cause";
+    close();
+    socket.emit("action", "reflect", [reflectDay, changed], (ok: boolean) => {
+      if (!ok) return message("Bitte erneut versuchen.");
+      memo(s, reflectDay, "changed", Number(changed));
+      if (changed) memo(s, reflectDay, "cause", num);
+      back();
+    });
+    return;
+  }
+  if (action === "reviews") {
+    modal(
+      "Zwei Sichtweisen",
+      [1, 2, 3, 4]
+        .map((d) => btn("review" + d, days[d] + " · " + short[d], "wide light"))
+        .join(""),
+    );
+    return;
+  }
+  if (action === "review") {
+    modal(
+      "Eure Entscheidung",
+      review(s, num) + btn("reviews", "Anderen Tag ansehen", "wide light"),
+    );
+    return;
+  }
+  if (action === "ride") {
+    memo(s, 4, "ride", num);
+    panel();
+    sheet();
+    return;
+  }
   if (
     ["pause", "resume", "nextPhase", "autoFloor"].includes(a) ||
     a.startsWith("floor")
@@ -900,9 +1123,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   const kind = a.replace(/\d+$/, "");
-  if (
-    ["ready", "start", "vote", "guest", "submit", "noteItem"].includes(kind)
-  ) {
+  if (["ready", "start", "guest", "submit", "noteItem"].includes(kind)) {
     socket.emit(
       "action",
       kind === "submit" ? "test" : kind === "noteItem" ? "note" : kind,
@@ -913,7 +1134,11 @@ document.addEventListener("click", (e) => {
           sound();
           if (kind === "submit") back();
           if (kind === "submit")
-            message("Test gespeichert. Besprecht die Folgen!");
+            message(
+              day
+                ? "Test gespeichert. Jetzt zählt deine Meinung."
+                : "Test gespeichert. Vergleicht eure Werte.",
+            );
         } else message("Zurzeit nicht möglich. Prüfe Phase und Plätze.");
       },
     );
@@ -990,7 +1215,17 @@ document.addEventListener("click", (e) => {
     close,
     task: () => task(),
     sheet,
-    print: () => window.print(),
+    print: () => {
+      const areas = Array.from(dialog.querySelectorAll("textarea"));
+      for (const area of areas) {
+        const text = document.createElement("div");
+        text.className = "printAnswer";
+        text.textContent = area.value;
+        area.after(text);
+      }
+      window.print();
+      dialog.querySelectorAll(".printAnswer").forEach((e) => e.remove());
+    },
     leave: () => {
       if (confirm("Zur Startseite? Zum Fortsetzen diesen Tab nur neu laden."))
         leave();
@@ -1054,7 +1289,7 @@ document.addEventListener("click", (e) => {
     info: () =>
       modal(
         "So spielt ihr",
-        "<h3>1 · Ankommen</h3><p>Die Lehrkraft erstellt einen Raum. 2 bis 15 Personen treten mit Spitznamen bei. In der Demo spielen 14 Bots mit. Mit „Weiter“ überspringst du eine Phase.</p><h3>2 · Entwickeln</h3><p>Bewege dich mit WASD, Pfeiltasten oder Klick. Besuche deine Abteilung. Ändere einen Python-Wert, teste ihn und reiche ihn ein. Besprecht die Folgen im Team.</p><h3>3 · Diskutieren</h3><p>Ihr sprecht im Klassenraum. Jedes Mitglied des Innenkreises hat 15 Sekunden. Der Außenkreis kann Einwände senden und 20 Sekunden lang den Gastplatz besetzen. Nur die Mitglieder des Innenkreises stimmen ab. Bei Gleichstand bleibt die Regel bestehen oder das Taxi in der Garage.</p><h3>4 · Urteilen</h3><p>Prüft die Folgen eurer Regel für alle und fragt, ob ihr sie als allgemeines Gesetz wollen könnt. Die Zahlen sind fiktive Modellannahmen.</p>",
+        "<h3>1 · Ankommen</h3><p>Die Lehrkraft erstellt einen Raum. 2 bis 15 Personen treten mit Spitznamen bei. In der Demo spielen 14 Bots mit. Mit „Weiter“ überspringst du eine Phase.</p><h3>2 · Entwickeln</h3><p>Bewege dich mit WASD, Pfeiltasten oder Klick. Besuche deine Abteilung. Ändere einen Python-Wert, teste ihn und reiche ihn ein. Halte vor dem Gespräch deine erste Meinung fest. Sie bleibt privat.</p><h3>3 · Diskutieren</h3><p>Ihr sprecht im Klassenraum. Jedes Mitglied des Innenkreises hat 15 Sekunden. Der Außenkreis kann Einwände senden und 20 Sekunden lang den Gastplatz besetzen. Nur der Innenkreis stimmt ab. Wähle eine Option und einen Grund. Danach sagen alle, ob sie ihre Meinung geändert haben. Bei Gleichstand bleibt die Regel bestehen oder das Taxi in der Garage.</p><h3>4 · Urteilen</h3><p>Prüft die Folgen eurer Regel für alle und fragt, ob ihr sie als allgemeines Gesetz wollen könnt. Die Zahlen sind fiktive Modellannahmen.</p>",
       ),
   };
   actions[a]?.();

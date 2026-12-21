@@ -1195,3 +1195,102 @@ button.attempt {
     font-size: 12px;
   }
 }
+.game [hidden] {
+  display: none !important;
+}
+.choice,
+.paths > div {
+  background: #edf5f3;
+  border-radius: 14px;
+  padding: 12px;
+}
+.choice button,
+.views button {
+  background: white;
+}
+.paths,
+.views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 12px 0;
+}
+.paths b,
+.paths meter {
+  display: block;
+  width: 100%;
+}
+.paths b {
+  font-size: 1.55rem;
+}
+.paths meter {
+  height: 15px;
+}
+.views button.dark {
+  background: #143845;
+  color: white;
+}
+#experiment .focus:has(.paths) {
+  padding: 0;
+  background: none;
+}
+#experiment button {
+  min-height: 42px;
+}
+#counts {
+  margin-top: 16px;
+}
+.printAnswer {
+  display: none;
+}
+@media print {
+  .printAnswer {
+    display: block;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-height: 90px;
+    padding: 8px;
+    border: 1px solid #ccc;
+    font-weight: 400;
+  }
+  textarea:has(+ .printAnswer) {
+    display: none;
+  }
+  label:has(.printAnswer) textarea {
+    display: none;
+  }
+  textarea {
+    height: 140px;
+  }
+}
+.answers {
+  display: flex;
+  gap: 6px;
+}
+.answers button.wide {
+  padding: 9px 5px;
+}
+#office.overtime canvas {
+  filter: brightness(0.81) sepia(0.13) hue-rotate(7deg);
+}
+.game.endShift .board {
+  grid-template-rows: minmax(0, 1fr);
+}
+.endShift #office {
+  opacity: 0.68;
+}
+.endShift aside {
+  align-self: center;
+  max-height: 100%;
+}
+.choice button.wide {
+  margin: 4px 0;
+  padding: 9px;
+}
+#experiment .views button {
+  padding: 9px 4px;
+}
+.endShift aside button.text {
+  display: block;
+  margin: 10px 0;
+}
